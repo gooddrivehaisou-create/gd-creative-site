@@ -294,9 +294,16 @@ def render(args):
     name = opt(args, '--name', 'reel'); start = opt(args, '--start'); end = opt(args, '--end'); proj = os.path.abspath(args[0])
     out = os.path.join(proj, 'renders', name + '.mp4')
     span = (['--start', start] if start else []) + (['--end', end] if end else [])
+    # a span of a cut-out (alpha) video overflows HyperFrames' plan-size cap: render it all, then trim
+    alpha = 'person.webm' in open(os.path.join(proj, 'edit', 'index.html'), encoding='utf-8').read()
+    target = os.path.join(proj, 'renders', name + '.full.mp4') if (span and alpha) else out
     print('… 書き出し中（1分の動画で4〜7分）')
-    r = subprocess.run(['npx', '-y', HF, 'render', os.path.join(proj, 'edit'), '--fps', str(FPS), '--quality', 'high', '--output', out] + span, env=HF_ENV, capture_output=True, text=True)
+    r = subprocess.run(['npx', '-y', HF, 'render', os.path.join(proj, 'edit'), '--fps', str(FPS), '--quality', 'high', '--output', target] + ([] if alpha else span), env=HF_ENV, capture_output=True, text=True)
     if r.returncode != 0: print(r.stdout[-2000:], r.stderr[-2000:]); die('書き出しに失敗')
+    if target != out:
+        cut = (['-ss', start] if start else []) + (['-to', end] if end else [])
+        run(['ffmpeg', '-y', '-loglevel', 'error', '-i', target] + cut + ['-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', out])
+        os.remove(target)
     print(f'✅ {out}（{probe_duration(out):.1f}秒）')
 
 
