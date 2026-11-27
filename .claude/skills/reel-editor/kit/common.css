@@ -1,0 +1,68 @@
+  @font-face { font-family: 'NotoJP'; font-weight: 700; src: url('assets/fonts/noto-sans-jp-japanese-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'NotoJP'; font-weight: 900; src: url('assets/fonts/noto-sans-jp-japanese-900-normal.woff2') format('woff2'); }
+  /* ---- structure shared by every preset; each preset file sets the look (colours, type, positions) */
+  :root { --jp: 'NotoJP', sans-serif; --num: 'Montserrat', 'NotoJP', sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--jp); color: #fff; }
+  .full { position: absolute; inset: 0; }
+  #bgA, #bgB, #bgC, #over { opacity: 0; }
+  #cam { transform-origin: 50% 42%; }
+  #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #deco { pointer-events: none; }
+
+  .cap { position: absolute; left: 60px; right: 60px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; text-align: center; }
+  .cap .w { display: inline-block; }
+  .cap .w.new { opacity: 0; }
+
+  .card { position: absolute; left: 72px; right: 72px; top: 120px; border-radius: 26px; padding: 26px 30px 28px; }
+  .card .bar { display: flex; align-items: center; gap: 14px; font: 700 32px var(--jp); margin-bottom: 18px; }
+  .card .dot { width: 18px; height: 18px; border-radius: 50%; }
+  .card .sm { margin-left: auto; font: 700 24px var(--jp); }
+  .scroll { height: 300px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 16px; height: 60px; font: 700 28px var(--jp); }
+  .row .ic { width: 26px; height: 20px; border-radius: 4px; }
+  .row .nm { width: 300px; }
+  .row .tg { padding: 4px 14px; border-radius: 99px; font-size: 22px; }
+  .row .ar { margin-left: auto; font-size: 24px; }
+  .tcard .trow { margin-top: 18px; }
+  .tcard .tl { display: flex; justify-content: space-between; font: 700 28px var(--jp); margin-bottom: 12px; }
+  .tcard .track { height: 26px; border-radius: 13px; overflow: hidden; }
+  .tcard .fill { height: 100%; border-radius: 13px; transform-origin: 0 50%; }
+  .tcard .hrs { margin-top: 10px; font: italic 900 56px var(--jp); text-align: right; }
+  .tcard .dim { opacity: 0.4; }
+  .ccard .pct { margin-left: auto; font: 700 26px var(--num); }
+  .ccard .pbar { height: 14px; border-radius: 7px; overflow: hidden; margin-bottom: 14px; }
+  .ccard .pf { height: 100%; width: 100%; transform-origin: 0 50%; }
+  .scroll2 { height: 360px; overflow: hidden; }
+  .sec { display: flex; justify-content: space-between; height: 50px; align-items: center; font: 900 28px var(--jp); }
+  .sec .car { font-size: 22px; }
+  .it { display: flex; justify-content: space-between; align-items: center; height: 60px; padding: 0 16px 0 34px; border-radius: 12px; font: 700 30px var(--jp); }
+  .ck { width: 40px; height: 40px; border-radius: 50%; border: 3px solid; display: flex; align-items: center; justify-content: center; }
+  .ckm { font: 900 26px var(--num); opacity: 0; }
+  .bcard .logo { font: 900 112px/1 var(--num); letter-spacing: -0.03em; }
+  .bcard .bsub { margin-top: 18px; font: 900 40px var(--jp); }
+  .bcard .bfoot { margin-top: 10px; font: 700 28px var(--jp); }
+  .pill { position: absolute; top: 540px; padding: 18px 34px; border-radius: 99px; font: 900 38px var(--jp); }
+  .pill.left { left: 110px; } .pill.right { right: 110px; }
+
+  .numwrap { position: absolute; left: 0; right: 0; top: 380px; display: flex; flex-direction: column; align-items: center; }
+  .numwrap .lbl { font: 900 46px var(--jp); letter-spacing: 0.06em; margin-bottom: 6px; }
+  .big { font: italic 900 190px/1.08 var(--num); letter-spacing: -0.03em; padding: 0 30px; white-space: nowrap; }
+  .big .u { font: italic 900 110px var(--jp); margin-left: 12px; }
+  .subl { margin-top: 8px; font: italic 900 54px var(--num); }
+  .cmpwrap { position: absolute; left: 0; right: 0; top: 330px; display: flex; flex-direction: column; align-items: center; gap: 40px; }
+  .crow { display: flex; flex-direction: column; align-items: center; }
+  .cl { font: 900 44px var(--jp); }
+  .cv { font: italic 900 150px/1.08 var(--num); letter-spacing: -0.03em; padding: 0 30px; white-space: nowrap; }
+  .neqwrap { position: absolute; left: 50px; right: 50px; top: 520px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .nk { font: 900 52px var(--jp); margin-bottom: 18px; }
+  .nl { font: italic 900 90px/1.15 var(--jp); white-space: nowrap; }
+  .eq { position: relative; width: 200px; height: 170px; font: 900 170px/1 var(--num); }
+  .eq span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .e2 { opacity: 0; }
+  .nn { margin-top: 26px; font: italic 900 120px var(--jp); }
+
+  #flash .in { position: absolute; inset: 0; background: #fff; opacity: 0; }
+  #glitch .in { position: absolute; left: 0; right: 0; top: 52%; bottom: 0; opacity: 0;
+    background: repeating-linear-gradient(180deg, rgba(160,110,255,0.85) 0 6px, rgba(255,255,255,0.0) 6px 14px, rgba(255,255,255,0.75) 14px 17px, rgba(0,0,0,0) 17px 30px); mix-blend-mode: screen; }

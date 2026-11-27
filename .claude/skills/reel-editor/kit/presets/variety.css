@@ -1,0 +1,38 @@
+  /* ---- テロップ強めバラエティ: thick outlined captions, yellow/red, pop, punch zooms, yellow number screens */
+  :root { --yel: #FFE600; --red: #FF3B3B; --ink: #111111; }
+  #bgC { background: repeating-linear-gradient(135deg, rgba(0,0,0,0.05) 0 40px, rgba(0,0,0,0) 40px 80px), radial-gradient(ellipse 80% 50% at 50% 40%, #FFF27A 0%, var(--yel) 60%, #FFD000 100%); }
+  #over { background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.35) 100%); }
+  .cap { gap: 0 4px; }
+  .cap .w { -webkit-text-stroke: 14px #111; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(0,0,0,0.35); }
+  .cap.a, .cap.b { font: 900 86px/1.2 var(--jp); color: #fff; }
+  .cap.a { top: 650px; } .cap.b { top: 1360px; }
+  .cap.ia, .cap.ib { font: 900 124px/1.12 var(--jp); color: var(--yel); }
+  .cap.ia { top: 620px; } .cap.ib { top: 1320px; }
+  .cap.ic { top: 940px; font: 900 104px/1.15 var(--jp); color: var(--ink); }
+  .cap.ic .w { -webkit-text-stroke: 12px #fff; text-shadow: 0 8px 0 rgba(0,0,0,0.12); }
+  .g { color: var(--yel); } .cap.ia .g, .cap.ib .g { color: var(--red); } .cap.ic .g { color: var(--red); }
+  .bl { color: var(--red); }
+
+  .card { background: #fff; color: var(--ink); border: 8px solid var(--ink); border-radius: 30px; box-shadow: 14px 14px 0 var(--ink); }
+  .card .bar { color: var(--ink); font-weight: 900; } .card .dot { background: var(--red); }
+  .card .sm, .row .ar, .ccard .pct, .sec .car { color: #666; }
+  .row { border-bottom: 3px dashed #ddd; color: #333; } .row .ic { background: var(--yel); border: 3px solid var(--ink); } .row .nm { color: var(--ink); font-weight: 900; }
+  .row .tg { background: var(--ink); color: #fff; }
+  .tcard .tl { color: #333; } .tcard .track { background: #eee; border: 3px solid var(--ink); } .tcard .fill { background: var(--red); }
+  .tcard .live.g .fill { background: #1BC45A; } .tcard .hrs { color: var(--ink); } .tcard .live.g .hrs { color: #1BC45A; }
+  .ccard .pbar { background: #eee; border: 3px solid var(--ink); } .ccard .pf { background: var(--red); }
+  .sec { color: var(--ink); } .it { color: #999; } .ck { border-color: #bbb; } .ckm { color: #fff; }
+  .bcard { background: var(--yel); padding: 40px; } .bcard .logo { color: var(--ink); } .bcard .logo b { color: var(--red); }
+  .bcard .bsub { color: var(--ink); } .bcard .bfoot { color: #333; }
+  .pill { top: 500px; border: 6px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); }
+  .pill.dark { background: #fff; color: var(--ink); } .pill.line { background: #06C755; color: #fff; }
+
+  .numwrap .lbl, .cl, .nk { color: var(--ink); } .subl { color: #333; }
+  .big, .cv { font-style: normal; }
+  .cy, .gr { color: var(--ink); text-shadow: 12px 12px 0 var(--red); }
+  .gr { color: #fff; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; text-shadow: 12px 12px 0 var(--ink); }
+  .big .u { color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
+  .dimv { opacity: 0.5; }
+  .nl { color: var(--ink); font-style: normal; } .e1 { color: #999; } .e2 { color: var(--red); }
+  .nn { color: var(--red); font-style: normal; -webkit-text-stroke: 10px #fff; paint-order: stroke fill; }
+  #glitch .in { display: none; }

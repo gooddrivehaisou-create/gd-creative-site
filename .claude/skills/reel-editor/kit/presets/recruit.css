@@ -1,0 +1,48 @@
+  /* ---- 求人・採用向け: navy x yellow brand, framed footage, boxed captions, always-on hiring badge */
+  :root { --navy: #0F1E4A; --navy2: #1A2F6B; --yel: #FFD400; --ink: #0F1E4A; }
+  #bgA { background: radial-gradient(ellipse 90% 40% at 50% 10%, #22397E 0%, var(--navy) 70%); }
+  #bgC { background: linear-gradient(160deg, #13265C 0%, var(--navy) 55%, #0A1535 100%); }
+  #cam { clip-path: inset(0 round 56px); }
+  #over { background: linear-gradient(180deg, rgba(15,30,74,0.55) 0%, rgba(15,30,74,0) 16%, rgba(15,30,74,0) 70%, rgba(15,30,74,0.6) 100%); }
+  #deco .badge { position: absolute; left: 48px; top: 56px; display: flex; align-items: center; gap: 14px; padding: 14px 26px 14px 18px; border-radius: 99px;
+                 background: var(--yel); color: var(--ink); font: 900 34px var(--jp); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  #deco .badge i { font-style: normal; background: var(--ink); color: var(--yel); border-radius: 99px; padding: 4px 14px; font: 900 26px var(--num); }
+  #flash .in { background: var(--yel); }
+  #glitch .in { display: none; }
+
+  .cap { gap: 12px 10px; }
+  .cap .w { background: #fff; color: var(--ink); padding: 6px 20px 10px; border-radius: 16px; box-shadow: 0 10px 26px rgba(0,0,0,0.25); }
+  .cap.a, .cap.b { font: 900 62px/1.2 var(--jp); }
+  .cap.a { top: 640px; } .cap.b { top: 1430px; }
+  .cap.ia, .cap.ib, .cap.ic { font: 900 92px/1.15 var(--jp); }
+  .cap.ia .w, .cap.ib .w { background: var(--yel); }
+  .cap.ia { top: 610px; } .cap.ib { top: 1390px; }
+  .cap.ic { top: 920px; } .cap.ic .w { background: transparent; color: #fff; box-shadow: none; padding: 0 4px; }
+  .g { color: var(--ink); background: linear-gradient(180deg, transparent 58%, var(--yel) 58%); padding: 0 4px; }
+  .cap.ia .g, .cap.ib .g { background: none; color: #D7261E; }
+  .cap.ic .g { color: var(--yel); background: none; }
+  .bl { color: #2C52C2; }
+
+  .card { background: #fff; color: var(--ink); padding: 0 0 24px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }
+  .card .bar { background: var(--navy); color: #fff; padding: 22px 30px; margin-bottom: 14px; font-weight: 900; }
+  .card .dot { background: var(--yel); }
+  .card > :not(.bar) { margin-left: 30px; margin-right: 30px; }
+  .card .sm, .row .ar, .ccard .pct, .sec .car { color: #7A86A8; } .card .bar .sm, .card .bar .pct { color: #C9D3F0; }
+  .row { border-bottom: 2px solid #E6EAF4; color: #33416B; } .row .ic { background: var(--yel); } .row .nm { color: var(--ink); font-weight: 900; }
+  .row .tg { background: #EEF2FB; color: var(--ink); }
+  .tcard .tl { color: #33416B; } .tcard .track { background: #E6EAF4; } .tcard .fill { background: var(--navy2); }
+  .tcard .live.g .fill { background: var(--yel); } .tcard .hrs { color: var(--ink); }
+  .ccard .pbar { background: #E6EAF4; } .ccard .pf { background: var(--yel); }
+  .sec { color: var(--ink); } .it { color: #8A93AE; } .ck { border-color: #C9D0E3; } .ckm { color: var(--ink); }
+  .bcard { background: var(--yel); padding: 40px; } .bcard .logo { color: var(--ink); } .bcard .logo b { color: #fff; -webkit-text-stroke: 0; text-shadow: 0 0 0 #fff; }
+  .bcard .bsub, .bcard .bfoot { color: var(--ink); }
+  .pill { top: auto; bottom: 170px; font-size: 44px; padding: 24px 42px; box-shadow: 0 12px 30px rgba(0,0,0,0.3); }
+  .pill.dark { background: #fff; color: var(--ink); } .pill.line { background: #06C755; color: #fff; }
+
+  .numwrap .lbl, .cl, .nk { color: #C9D3F0; } .subl { color: #C9D3F0; }
+  .big, .cv { font-style: normal; }
+  .cy { color: #fff; } .gr { color: var(--yel); }
+  .big .u { color: #fff; font-style: normal; }
+  .dimv { opacity: 0.5; }
+  .nl { color: #fff; font-style: normal; } .e1 { color: #6F7DA8; } .e2 { color: var(--yel); }
+  .nn { color: var(--yel); font-style: normal; }
