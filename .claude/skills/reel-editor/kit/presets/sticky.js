@@ -10,8 +10,8 @@
   function layout(L, a) {
     show('#bgC', a, L === 'C');
     tl.set('.headline .hl0', { color: L === 'C' ? '#111216' : '#ffffff', textShadow: L === 'C' ? 'none' : '0 3px 16px rgba(0,0,0,0.6)' }, a);
-    if (L === 'A') frame(1.05, 60, a);
-    if (L === 'B') { flip = 0; frame(1.3, -40, a); }
+    if (L === 'A') frame(1.25, 135, a);
+    if (L === 'B') { flip = 0; frame(1.3, 40, a); }
   }
   function cut(at, from, to) { if (to === 'C' || from === 'C') flash(at, 0.8); }
-  function jump(at, L) { if (L !== 'C') { flip++; frame(L === 'A' ? (flip % 2 ? 1.15 : 1.05) : (flip % 2 ? 1.45 : 1.3), L === 'A' ? 60 : -40, at); } }
+  function jump(at, L) { if (L !== 'C') { flip++; frame(L === 'A' ? (flip % 2 ? 1.35 : 1.25) : (flip % 2 ? 1.45 : 1.3), L === 'A' ? 135 : 40, at); } }

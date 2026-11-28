@@ -227,7 +227,7 @@ def build(args):
         elif 'scenes' in el: a, b = st[el['scenes'][0]][0], st[el['scenes'][1]][1]
         else: a, b, _ = S(el['scene'])
         if 'from' in el: a = max(a, m(el['from']) - 0.02)
-        if 'to' in el: b = min(b, m(el['to']))
+        if 'until' in el: b = min(b, m(el['until']))     # 'to' is a number's target value, so the end time is 'until'
         Z = 2 if (el.get('layer') == 'back' or ty in P.get('back', [])) else 6
         def clip(id_, a, b, inner, z=None, track=2, _c=clip, _Z=Z): _c(id_, a, b, inner, z=_Z if z is None else z, track=track)
         if ty == 'list':
