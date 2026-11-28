@@ -127,17 +127,23 @@ def study(args):
     from PIL import Image, ImageDraw
     w = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width', '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.split()[0])
     h = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.split()[0])
-    sh = max(24, int(h * 0.12)); y0 = h - sh
+    sh = max(24, int(h * 0.12)) // 2 * 2; y0 = h - sh     # even height: ffmpeg rounds odd crops and the frames would misalign
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', src, '-vf', f'fps=10,crop={w}:{sh}:0:{y0},format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
     fr = np.frombuffer(raw, np.uint8); n = len(fr) // (w * sh); fr = fr[:n * w * sh].reshape(n, sh, w)
-    m = fr > 225; cnt = m.sum((1, 2)); segs = []; cur = None; ref = None
+    m = fr > 225
+    # white text has a dark outline; a white zipper or shirt does not -> keep bright pixels that have dark pixels nearby
+    import cv2
+    dark = np.stack([cv2.dilate((f < 70).astype(np.uint8), np.ones((7, 7), np.uint8)) for f in fr]).astype(bool)
+    m = m & dark
+    m[:, :, int(w * 0.46):int(w * 0.54)] = False          # a zipper or tie down the middle moves every frame; leave it out
+    cnt = m.sum((1, 2)); segs = []; cur = None; ref = None
     for i in range(n):
         if cnt[i] <= 40:
             if cur: segs.append(cur); cur = None
             continue
         if cur is None: cur = [i, i]; ref = m[i]; continue
         inter = (m[i] & ref).sum(); uni = (m[i] | ref).sum()
-        if inter / max(uni, 1) < 0.6: segs.append(cur); cur = [i, i]; ref = m[i]
+        if inter / max(uni, 1) < 0.45: segs.append(cur); cur = [i, i]; ref = m[i]
         else: cur[1] = i
     if cur: segs.append(cur)
     segs = [s for s in segs if s[1] - s[0] >= 1]
