@@ -1,6 +1,7 @@
 # GOOD DRIVE「軽貨物で月50万円を目指すなら、日当だけで案件を選ばないで」(約2分の話しかけ動画) の中身。
 # 時間はすべて「元動画の秒」。reel.py が間をカットした後の時間に自動で直す。
 # 場面の型: A = カード＋本人, B = 本人を大きく, C = 全画面グラフィック（数字など）
+# パターン専用の追加要素は一番下の EXTRAS に。
 # 字幕の種類: a = A場面の字幕, ia = A場面の大きい字幕, b = B場面の字幕, ib = B場面の大きい字幕, ic = C場面の大きい字幕
 # 強調: *ことば* = 強調色, _ことば_ = 第2強調色
 
@@ -72,3 +73,49 @@ ELEMENTS = [  # カード・数字・CTA。scene の場面の間だけ出る
     {'type': 'pill', 'scene': 17, 'at': 104.5, 'text': '＋ フォロー', 'side': 'left', 'tone': 'dark'},
     {'type': 'pill', 'scene': 17, 'at': 107.2, 'text': 'LINEで相談する →', 'side': 'right', 'tone': 'line'},
 ]
+
+# パターンごとの追加要素。そのパターンで書き出すときだけ使われる。
+# ※ 浮遊カードの投稿タイトル、ティア表の格付け、グリッドの文字タイルは「見本用の仮のもの」。実際の投稿や画像に差し替える。
+EXTRAS = {
+    'sticky': [
+        {'type': 'headline', 'whole': True, 'lines': ['軽貨物で月50万円を目指すなら', '日当だけで*選ぶな*']},
+        {'type': 'float', 'scene': 0, 'layer': 'back', 'cards': [
+            {'x': 30, 'y': 560, 'w': 230, 'r': -8, 'ry': 24, 'hue': 210, 'text': '日当2万の*罠*', 'sub': '案件の選び方'},
+            {'x': 820, 'y': 520, 'w': 230, 'r': 7, 'ry': -24, 'hue': 350, 'text': '時給に*直す*と', 'sub': '1,667円 vs 2,250円'}]},
+        {'type': 'float', 'scene': 0, 'cards': [
+            {'x': 40, 'y': 1330, 'w': 250, 'r': -6, 'ry': 18, 'hue': 150, 'text': '月*50万*の現実', 'sub': '軽貨物ドライバー'},
+            {'x': 790, 'y': 1360, 'w': 250, 'r': 6, 'ry': -18, 'hue': 40, 'text': '*ロイヤリティ*って?', 'sub': 'コストの話'}]},
+        {'type': 'float', 'scene': 2, 'layer': 'back', 'cards': [
+            {'x': 20, 'y': 420, 'w': 240, 'r': -7, 'ry': 22, 'hue': 260, 'text': '拘束*12時間*', 'sub': '1日密着'},
+            {'x': 820, 'y': 460, 'w': 240, 'r': 8, 'ry': -22, 'hue': 20, 'text': '燃料代の*節約*', 'sub': 'ドライバー向け'}]},
+        {'type': 'float', 'scene': 16, 'layer': 'back', 'cards': [
+            {'x': 20, 'y': 440, 'w': 240, 'r': -6, 'ry': 22, 'hue': 200, 'text': '働き方を*決める*', 'sub': 'まずここから'},
+            {'x': 820, 'y': 420, 'w': 240, 'r': 7, 'ry': -22, 'hue': 330, 'text': '案件は*あとから*', 'sub': '選び方のコツ'}]},
+    ],
+    'ranking': [
+        {'type': 'headline', 'whole': True, 'lines': ['案件選びで見るべき', '項目ランキング']},
+        {'type': 'tier', 'scenes': [13, 14], 'tiers': ['S', 'A', 'B', 'C'], 'items': [
+            ('日当', 'C', 59.45), ('拘束時間', 'A', 61.3), ('走行距離', 'A', 64.06), ('配送エリア', 'B', 65.7),
+            ('荷物の重さ', 'B', 66.4), ('燃料代', 'S', 72.4), ('車両費', 'S', 73.6), ('ロイヤリティ', 'S', 74.7)]},
+    ],
+    'depthui': [
+        {'type': 'profile', 'scene': 17, 'at': 103.6, 'press': 104.5, 'initial': 'G', 'name': 'GOOD DRIVE', 'handle': '軽貨物カンパニー（東京・足立区）', 'sub': 'ドライバー募集中', 'button': 'フォロー', 'done': 'フォロー中'},
+    ],
+    'grid': [
+        {'type': 'grid', 'scene': 1, 'tiles': [{'text': '¥20,000', 'sub': '日当', 'tone': 'gold'}, {'text': '日当で選ぶ?', 'tone': 'paper'}, {'text': '朝8時', 'sub': '出発', 'tone': 'night'}, {'text': '夜8時', 'sub': '帰宅', 'tone': 'red'}]},
+        {'type': 'grid', 'scene': 4, 'tiles': [{'text': '12時間', 'sub': '拘束', 'tone': 'night'}, {'text': '¥1,667', 'sub': '時給換算', 'tone': 'paper'}, {'text': '8時→20時', 'sub': '朝から夜まで', 'tone': 'cream'}, {'text': '思ったより', 'sub': '安い', 'tone': 'red'}]},
+        {'type': 'grid', 'scene': 6, 'tiles': [{'text': '¥18,000', 'sub': '日当', 'tone': 'gold'}, {'text': '8時間', 'sub': '朝8時→夕方4時', 'tone': 'sky'}, {'text': '少ない?', 'tone': 'paper'}, {'text': '実は…', 'tone': 'night'}]},
+        {'type': 'grid', 'scene': 8, 'tiles': [{'text': '¥2,250', 'sub': '時給換算', 'tone': 'green'}, {'text': '8時間', 'tone': 'sky'}, {'text': '¥1,667', 'sub': '12時間の場合', 'tone': 'paper'}, {'text': '+583円', 'sub': '1時間あたり', 'tone': 'gold'}]},
+        {'type': 'grid', 'scene': 10, 'tiles': [{'text': '¥440,000', 'sub': '日当2万×22日', 'tone': 'gold'}, {'text': '¥396,000', 'sub': '日当1.8万×22日', 'tone': 'cream'}, {'text': '差 4.4万', 'tone': 'red'}, {'text': '同じ22日', 'tone': 'night'}]},
+        {'type': 'grid', 'scene': 12, 'tiles': [{'text': '88時間', 'sub': '月の労働時間の差', 'tone': 'red'}, {'text': '264h', 'sub': '12時間×22日', 'tone': 'night'}, {'text': '176h', 'sub': '8時間×22日', 'tone': 'sky'}, {'text': '11日分', 'sub': '8時間労働で', 'tone': 'paper'}]},
+        {'type': 'grid', 'scene': 15, 'tiles': [{'text': '売上', 'sub': 'が高い', 'tone': 'gold'}, {'text': '≠', 'tone': 'paper'}, {'text': '手残り', 'sub': 'が多い', 'tone': 'green'}, {'text': 'コスト', 'sub': '燃料代・車両費など', 'tone': 'night'}]},
+    ],
+    'panel': [
+        {'type': 'chapter', 'scenes': [0, 2], 'num': '01', 'title': '日当だけで選ばない'},
+        {'type': 'chapter', 'scenes': [3, 8], 'num': '02', 'title': '時給に直す'},
+        {'type': 'chapter', 'scenes': [9, 12], 'num': '03', 'title': '月の売上と時間'},
+        {'type': 'chapter', 'scenes': [13, 14], 'num': '04', 'title': '見るべき項目'},
+        {'type': 'chapter', 'scenes': [15, 16], 'num': '05', 'title': '手元に残るお金'},
+        {'type': 'chapter', 'scenes': [17, 17], 'num': '06', 'title': 'GOOD DRIVE'},
+    ],
+}

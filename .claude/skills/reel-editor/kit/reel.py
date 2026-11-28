@@ -191,7 +191,7 @@ def build(args):
         b = raw[i + 1][0] if i + 1 < len(raw) else TOTAL
         st.append((round(a, 3), round(b, 3), L))
     clips, tw = [], []
-    def clip(id_, a, b, inner, z=5, track=2):
+    def clip(id_, a, b, inner, z=6, track=2):
         clips.append(f'<div id="{id_}" class="clip" data-start="{a:.3f}" data-duration="{max(0.05, b - a):.3f}" data-track-index="{track}" style="z-index:{z}">{inner}</div>')
 
     for k, (si, kind, words) in enumerate(C['CAPS']):
@@ -202,7 +202,7 @@ def build(args):
             a = times[j]; b = times[j + 1] if j + 1 < len(words) else end
             if b - a < 0.04: continue
             spans = ''.join(f'<span class="w{" new" if i == j else ""}">{fmt(t)}</span>' for i, (_, t) in enumerate(words[:j + 1]))
-            clip(f'cap{k}_{j}', a, b, f'<div class="in cap {kind}">{spans}</div>', z=6, track=3)
+            clip(f'cap{k}_{j}', a, b, f'<div class="in cap {kind}">{spans}</div>', z=7, track=3)
             tw.append(f"word('#cap{k}_{j} .new', {a + 0.02:.3f}, {j});")
 
     for i, (a, b, L) in enumerate(st):
@@ -213,9 +213,17 @@ def build(args):
         if L and abs(t - L[0][0]) > 0.05: tw.append(f"jump({t:.3f}, '{L[0][2]}');")
 
     def S(i): return st[i]
-    for n, el in enumerate(C.get('ELEMENTS', [])):
-        ty = el['type']; a, b, _ = S(el['scene']); eid = f'el{n}'
+    skip = set(P.get('skip', []))
+    elements = [e for e in C.get('ELEMENTS', []) if e['type'] not in skip] + C.get('EXTRAS', {}).get(preset, [])
+    for n, el in enumerate(elements):
+        ty = el['type']; eid = f'el{n}'
+        if el.get('whole'): a, b = 0.0, TOTAL
+        elif 'scenes' in el: a, b = st[el['scenes'][0]][0], st[el['scenes'][1]][1]
+        else: a, b, _ = S(el['scene'])
         if 'from' in el: a = max(a, m(el['from']) - 0.02)
+        if 'to' in el: b = min(b, m(el['to']))
+        Z = 2 if (el.get('layer') == 'back' or ty in P.get('back', [])) else 6
+        def clip(id_, a, b, inner, z=None, track=2, _c=clip, _Z=Z): _c(id_, a, b, inner, z=_Z if z is None else z, track=track)
         if ty == 'list':
             rows = ''.join(f'<div class="row"><span class="ic"></span><span class="nm">{html.escape(x)}</span><span class="tg">{html.escape(y)}</span><span class="ar">{html.escape(z)}</span></div>' for x, y, z in el['rows'])
             clip(eid, a, b, f'<div class="in card"><div class="bar"><span class="dot"></span>{html.escape(el["title"])}<span class="sm">{html.escape(el.get("meta", ""))}</span></div><div class="scroll"><div class="list">{rows}</div></div></div>')
@@ -266,6 +274,39 @@ def build(args):
             at = m(el['at'])
             clip(eid, at, b, f'<div class="in pill {el.get("side", "left")} {el.get("tone", "dark")}">{html.escape(el["text"])}</div>', track=4 + n % 3)
             tw.append(f"reveal('#{eid} .in', {at:.3f});")
+        elif ty == 'headline':
+            lines = ''.join(f'<span class="hl{i}">{fmt(t)}</span>' for i, t in enumerate(el['lines']))
+            clip(eid, a, b, f'<div class="in headline">{lines}</div>', z=8, track=6)
+            tw.append(f"reveal('#{eid} .in', {a + 0.05:.3f});")
+        elif ty == 'chapter':
+            clip(eid, a, b, f'<div class="in chapter"><span class="cn">{html.escape(el["num"])}</span><span class="ct">{html.escape(el["title"])}</span></div>', z=8, track=6)
+            tw.append(f"reveal('#{eid} .in', {a + 0.05:.3f});")
+        elif ty == 'tier':
+            tiers = el.get('tiers', ['S', 'A', 'B', 'C', 'D'])
+            rows = ''.join(f'<div class="trw t{i}"><div class="tk">{t}</div><div class="tc" id="{eid}r{t}"></div></div>' for i, t in enumerate(tiers))
+            items = ''.join(f'<div class="ti" id="{eid}i{q}">{html.escape(name)}</div>' for q, (name, tr, t) in enumerate(el['items']))
+            clip(eid, a, b, f'<div class="in tierwrap"><div class="tboard">{rows}</div><div class="tpool">{items}</div></div>')
+            tw.append(f"cardIn('#{eid} .in', {a:.3f});")
+            for q, (name, tr, t) in enumerate(el['items']):
+                tw.append(f"tierDrop('#{eid}i{q}', '#{eid}r{tr}', {m(t):.3f}, {q});")
+        elif ty == 'float':
+            cards = ''
+            for q, c in enumerate(el['cards']):
+                img = f'<img src="{html.escape(c["img"])}">' if c.get('img') else f'<div class="fc-t">{fmt(c.get("text", ""))}</div><div class="fc-s">{html.escape(c.get("sub", ""))}</div>'
+                cards += f'<div class="fc" style="left:{c["x"]}px;top:{c["y"]}px;width:{c.get("w", 220)}px;--hue:{c.get("hue", 220)}" data-r="{c.get("r", 0)}" data-ry="{c.get("ry", 0)}">{img}</div>'
+            clip(eid, a, b, f'<div class="in floatwrap">{cards}</div>')
+            tw.append(f"floatIn('#{eid}', {a:.3f}, {b:.3f});")
+        elif ty == 'grid':
+            tiles = ''
+            for c in el['tiles']:
+                inner = f'<img src="{html.escape(c["img"])}">' if c.get('img') else f'<div class="gt-t">{fmt(c.get("text", ""))}</div><div class="gt-s">{html.escape(c.get("sub", ""))}</div>'
+                tiles += f'<div class="gt {c.get("tone", "")}">{inner}</div>'
+            clip(eid, a, b, f'<div class="in gridwrap">{tiles}</div>', z=4)
+            tw.append(f"gridIn('#{eid}', {a:.3f});")
+        elif ty == 'profile':
+            at = m(el['at']) if 'at' in el else a
+            clip(eid, at, b, f'<div class="in profile"><div class="pav">{html.escape(el.get("initial", "G"))}</div><div class="pmeta"><div class="pn">{html.escape(el["name"])}</div><div class="ph">{html.escape(el.get("handle", ""))}</div><div class="ps">{html.escape(el.get("sub", ""))}</div></div><div class="pbtn"><span class="b1">{html.escape(el.get("button", "フォロー"))}</span><span class="b2">{html.escape(el.get("done", "フォロー中"))}</span></div></div>', z=8, track=6)
+            tw.append(f"reveal('#{eid} .in', {at:.3f}); press('#{eid}', {(m(el['press']) if el.get('press') else at + 1.2):.3f});")
         else:
             die(f'知らない要素: {ty}')
 
@@ -273,7 +314,8 @@ def build(args):
     css = open(os.path.join(KIT, 'common.css'), encoding='utf-8').read() + '\n' + open(os.path.join(KIT, 'presets', preset + '.css'), encoding='utf-8').read()
     js = open(os.path.join(KIT, 'common.js'), encoding='utf-8').read() + '\n' + open(os.path.join(KIT, 'presets', preset + '.js'), encoding='utf-8').read()
     video = 'assets/person.webm' if P.get('cutout') else 'assets/body.mp4'
-    out = (base.replace('{{CSS}}', css).replace('{{PRESET_JS}}', js).replace('{{VIDEO}}', video).replace('{{PRESET}}', preset)
+    bgv = (f'<div id="bgv" class="full"><video id="bgvid" class="clip" src="assets/body.mp4" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="10" muted playsinline></video></div>' if P.get('bgvideo') else '')
+    out = (base.replace('{{BGVIDEO}}', bgv).replace('{{CSS}}', css).replace('{{PRESET_JS}}', js).replace('{{VIDEO}}', video).replace('{{PRESET}}', preset)
            .replace('{{DURATION}}', f'{TOTAL:.3f}').replace('{{CLIPS}}', '\n  '.join(clips)).replace('{{TWEENS}}', '\n  '.join(tw)))
     open(os.path.join(proj, 'edit', 'index.html'), 'w', encoding='utf-8').write(out)
     lint = subprocess.run(['npx', '-y', HF, 'lint', os.path.join(proj, 'edit')], env=HF_ENV, capture_output=True, text=True)

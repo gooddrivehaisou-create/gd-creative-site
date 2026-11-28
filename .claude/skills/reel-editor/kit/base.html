@@ -13,20 +13,21 @@
 <body>
 <div id="root" class="p-{{PRESET}}" data-composition-id="reel" data-width="1080" data-height="1920" data-fps="30" data-rate="30" data-start="0" data-duration="{{DURATION}}">
 
-  <div id="bgA" class="full" style="z-index:0"></div>
-  <div id="bgB" class="full" style="z-index:0"></div>
-  <div id="cam" class="full" style="z-index:1">
+  <div id="bgA" class="full"></div>
+  <div id="bgB" class="full"></div>
+  {{BGVIDEO}}
+  <div id="cam" class="full">
     <video id="body" class="clip" src="{{VIDEO}}" data-start="0" data-duration="{{DURATION}}" data-track-index="0" muted playsinline></video>
   </div>
   <audio id="snd" class="clip" src="assets/body.m4a" data-start="0" data-duration="{{DURATION}}" data-track-index="1" data-volume="1"></audio>
-  <div id="over" class="full" style="z-index:2"></div>
-  <div id="bgC" class="full" style="z-index:3"></div>
+  <div id="over" class="full"></div>
+  <div id="bgC" class="full"></div>
 
   {{CLIPS}}
 
-  <div id="deco" class="full" style="z-index:8"></div>
-  <div id="glitch" class="clip full" data-start="0" data-duration="{{DURATION}}" data-track-index="8" style="z-index:9"><div class="in"></div></div>
-  <div id="flash" class="clip full" data-start="0" data-duration="{{DURATION}}" data-track-index="9" style="z-index:10"><div class="in"></div></div>
+  <div id="deco" class="full"></div>
+  <div id="glitch" class="clip full" data-start="0" data-duration="{{DURATION}}" data-track-index="8" style="z-index:11"><div class="in"></div></div>
+  <div id="flash" class="clip full" data-start="0" data-duration="{{DURATION}}" data-track-index="9" style="z-index:12"><div class="in"></div></div>
 </div>
 <script>
   const tl = gsap.timeline({ paused: true });

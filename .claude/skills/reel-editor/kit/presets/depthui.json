@@ -1,0 +1,4 @@
+{"name": "奥行きUI", "cutout": true, "bgvideo": true,
+ "back": ["list", "bars", "checklist", "number", "compare", "neq", "brand"],
+ "summary": "部屋はそのまま、カードや数字を本人の『頭の後ろ』に差し込んで奥行きを出す。最後はプロフィールカードのフォローボタンが押される。字幕は胸元に白で控えめに。",
+ "best_for": "サービス紹介・アカウント紹介・アプリや画面の見せ方"}

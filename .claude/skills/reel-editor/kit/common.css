@@ -6,7 +6,10 @@
   html, body { margin: 0; background: #000; }
   #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--jp); color: #fff; }
   .full { position: absolute; inset: 0; }
+  /* layer order: backgrounds 0, original footage 1, back cards 2, person 3, tint 4, full-screen graphic 5, cards 6, captions 7, titles 8, deco 9 */
+  #bgA, #bgB { z-index: 0; } #bgv { z-index: 1; } #cam { z-index: 3; } #over { z-index: 4; } #bgC { z-index: 5; } #deco { z-index: 9; }
   #bgA, #bgB, #bgC, #over { opacity: 0; }
+  #bgv video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #cam { transform-origin: 50% 42%; }
   #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #deco { pointer-events: none; }
@@ -66,3 +69,33 @@
   #flash .in { position: absolute; inset: 0; background: #fff; opacity: 0; }
   #glitch .in { position: absolute; left: 0; right: 0; top: 52%; bottom: 0; opacity: 0;
     background: repeating-linear-gradient(180deg, rgba(160,110,255,0.85) 0 6px, rgba(255,255,255,0.0) 6px 14px, rgba(255,255,255,0.75) 14px 17px, rgba(0,0,0,0) 17px 30px); mix-blend-mode: screen; }
+
+  /* ---- newer parts: structure only; presets set the look */
+  .headline { position: absolute; left: 60px; right: 60px; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .headline span { display: inline-block; font: 900 62px/1.2 var(--jp); padding: 4px 22px 8px; }
+  .chapter { position: absolute; left: 150px; right: 150px; top: 150px; display: flex; align-items: center; gap: 28px; height: 92px; padding: 0 30px; font: 700 40px var(--jp); }
+  .chapter .cn { font: 700 36px var(--num); }
+  .chapter .ct { flex: 1; text-align: center; }
+  .tierwrap { position: absolute; left: 90px; right: 90px; top: 980px; }
+  .tboard { display: flex; flex-direction: column; }
+  .trw { display: flex; height: 92px; }
+  .trw .tk { width: 92px; display: flex; align-items: center; justify-content: center; font: 900 46px var(--num); color: #111; }
+  .trw .tc { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 12px; flex-wrap: nowrap; overflow: hidden; }
+  .tpool { display: none; }
+  .ti { height: 70px; padding: 0 20px; display: flex; align-items: center; border-radius: 10px; font: 900 32px var(--jp); white-space: nowrap; opacity: 0; }
+  .floatwrap { position: absolute; inset: 0; }
+  .fc { position: absolute; border-radius: 22px; overflow: hidden; aspect-ratio: 9/14; padding: 18px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .fc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fc-t { font: 900 34px/1.2 var(--jp); }
+  .fc-s { font: 700 20px var(--jp); margin-top: 6px; }
+  .gridwrap { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .gt { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px; }
+  .gt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .gt-t { position: relative; font: 900 92px/1.1 var(--jp); }
+  .gt-s { position: relative; font: 700 34px var(--jp); margin-top: 10px; }
+  .profile { position: absolute; left: 110px; right: 110px; top: 1300px; display: flex; align-items: center; gap: 22px; padding: 22px 26px; border-radius: 26px; }
+  .pav { width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 900 44px var(--num); flex: none; }
+  .pmeta { flex: 1; } .pn { font: 900 38px var(--jp); } .ph { font: 700 24px var(--num); opacity: 0.7; } .ps { font: 700 24px var(--jp); margin-top: 2px; }
+  .pbtn { position: relative; width: 190px; height: 64px; border-radius: 99px; font: 900 28px var(--jp); flex: none; }
+  .pbtn span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .pbtn .b2 { opacity: 0; }
