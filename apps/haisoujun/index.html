@@ -63,6 +63,11 @@ select{width:auto;padding:6px 8px;font-size:14px}
 .pin.tw{background:var(--info)} .pin.next{background:var(--b);color:var(--on-b);width:32px;height:32px;font-size:14px}
 .pin.done{background:#9e9a90;opacity:.6} .pin.late{background:var(--warn)}
 .pin.me{background:#111;width:18px;height:18px}
+.pin.base,.pin.home{display:inline-grid;vertical-align:middle;font-family:var(--body);font-size:12px;background:#3a4254;border-radius:6px}
+.pin.home{background:#24804f}
+.place{display:flex;flex-direction:column;gap:6px}
+.rules ol{margin:8px 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+.check{border-top:1px dashed var(--b);padding-top:8px;font-weight:700}
 .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .summary div{background:var(--bg);border-radius:10px;padding:8px 4px}
 .summary .num{font-size:20px;display:block}
@@ -127,6 +132,39 @@ details summary{cursor:pointer;font-weight:700}
     </div>
   </section>
 
+  <section class="card" id="placeCard">
+    <div class="step"><b>★</b><h2>いつもの場所（最初に1回だけ）</h2></div>
+    <p class="small muted">日中は<strong>拠点</strong>に向かって、帰りの時間帯は<strong>帰り道</strong>になるように順番を決めます。</p>
+    <div class="place">
+      <p><span class="pin base">拠</span> 拠点：<span id="baseStatus">未設定</span></p>
+      <div class="btns">
+        <button class="btn ghost sm" type="button" data-place="base" data-how="gps">今いる場所にする</button>
+        <button class="btn ghost sm" type="button" data-place="base" data-how="tap" id="baseTapBtn">地図をタップ</button>
+      </div>
+    </div>
+    <div class="place">
+      <p><span class="pin home">家</span> 帰る場所：<span id="homeStatus">未設定</span></p>
+      <div class="btns">
+        <button class="btn ghost sm" type="button" data-place="home" data-how="gps">今いる場所にする</button>
+        <button class="btn ghost sm" type="button" data-place="home" data-how="tap" id="homeTapBtn">地図をタップ</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <label>帰りの時間帯
+        <select id="returnAt">
+          <option value="960">16時以降</option><option value="1020">17時以降</option>
+          <option value="1080" selected>18時以降</option><option value="1140">19時以降</option><option value="1200">20時以降</option>
+        </select>
+      </label>
+      <label>時間指定の締切
+        <select id="buffer">
+          <option value="0">指定の終わりまで</option><option value="10" selected>終わりの10分前</option>
+          <option value="15">終わりの15分前</option><option value="20">終わりの20分前</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
   <details class="card">
     <summary>計算の設定（ふだんはそのままでOK）</summary>
     <div class="grid2">
@@ -138,9 +176,9 @@ details summary{cursor:pointer;font-weight:700}
           <option value="30">時速30km（郊外）</option>
         </select>
       </label>
-      <label>1件の手渡し時間
+      <label>1件の手渡し時間（停めてから渡すまで）
         <select id="service">
-          <option value="1">1分</option><option value="2" selected>2分</option>
+          <option value="1">1分</option><option value="2" selected>2分</option><option value="2.5">2分半</option>
           <option value="3">3分</option><option value="5">5分</option>
         </select>
       </label>
@@ -161,6 +199,15 @@ details summary{cursor:pointer;font-weight:700}
     <div id="lateAlert" class="alert" hidden></div>
     <div id="nextBox" class="next"></div>
     <div class="tip" id="tip"></div>
+    <details class="rules">
+      <summary class="small">この順番の決め方（GOOD DRIVE のやり方）</summary>
+      <ol class="small">
+        <li><strong>朝は午前指定の方向から。</strong>午前指定の家の近くと、そこへ向かう道沿いの荷物は昼までに配ります。</li>
+        <li><strong>時間指定は余裕を持って。</strong>ふだんは終わりの30分前までに。最悪でも<span id="ruleBuf">終わりの10分前</span>までに渡します。</li>
+        <li><strong>毎回、配達先の目の前に停める。</strong>まとめて持って歩くと誤配のもとなので、1件ずつ車を動かします。</li>
+        <li><strong>終わる方向を決めて回る。</strong>日中は拠点に向かって、帰りの時間帯は帰り道になるように、時計回りか反時計回りで回ります。</li>
+      </ol>
+    </details>
     <button class="btn ghost" id="reoptBtn" type="button">🔄 今いる場所から順番を組み直す</button>
     <ol class="route" id="route"></ol>
   </section>

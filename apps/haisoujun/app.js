@@ -5,6 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var state = load() || { start: null, stops: [], plan: null, seq: 1 };
+  state.cfg = state.cfg || { base: null, home: null, returnAt: 1080, buffer: 10 };
   // plan: { ids:[配達先id], rows:{id:{arrive,start,wait,late}}, end, lateCount, at:{lat,lng} }
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
@@ -23,7 +24,7 @@
     return v ? Math.max(nowMin(), startMin()) : nowMin();
   }
   function opts(extra) {
-    var o = { speedKmh: +$("speed").value, serviceMin: +$("service").value, startMin: startMin() };
+    var o = { speedKmh: +$("speed").value, serviceMin: +$("service").value, startMin: startMin(), bufferMin: state.cfg.buffer };
     for (var k in extra) o[k] = extra[k];
     return o;
   }
@@ -45,6 +46,10 @@
   function drawMap(fit) {
     layer.clearLayers();
     var pts = [];
+    [["base", "拠", "拠点"], ["home", "家", "帰る場所"]].forEach(function (k) {
+      var p = state.cfg[k[0]];
+      if (p) L.marker([p.lat, p.lng], { icon: icon(k[0], k[1]), title: k[2] }).addTo(layer).bindPopup(k[2]);
+    });
     if (state.start) {
       L.marker([state.start.lat, state.start.lng], { icon: icon("me"), title: "出発地点", zIndexOffset: 1000 }).addTo(layer);
       pts.push([state.start.lat, state.start.lng]);
@@ -58,6 +63,8 @@
       if (state.plan.at) line.push([state.plan.at.lat, state.plan.at.lng]);
       state.plan.ids.forEach(function (id) { var s = byId(id); if (s && s.status === "todo") line.push([s.lat, s.lng]); });
       if (line.length > 1) L.polyline(line, { color: "#d9900f", weight: 4, opacity: .8 }).addTo(layer);
+      var dest = state.plan.endKind && state.cfg[state.plan.endKind];
+      if (dest && line.length) L.polyline([line[line.length - 1], [dest.lat, dest.lng]], { color: "#d9900f", weight: 3, opacity: .6, dashArray: "6 8" }).addTo(layer);
     }
     state.stops.forEach(function (s) {
       var r = state.plan && state.plan.rows[s.id];
@@ -74,7 +81,10 @@
   }
 
   map.on("click", function (e) {
-    if (tapMode === "start") {
+    if (tapMode === "base" || tapMode === "home") {
+      setPlace(tapMode, e.latlng.lat, e.latlng.lng, "地図で決めた場所");
+      setTap(null);
+    } else if (tapMode === "start") {
       setStart(e.latlng.lat, e.latlng.lng, "地図で決めた場所");
       setTap(null);
     } else if (tapMode === "add") {
@@ -86,6 +96,8 @@
   function setTap(mode) {
     tapMode = mode;
     $("startTapBtn").classList.toggle("on", mode === "start");
+    $("baseTapBtn").classList.toggle("on", mode === "base");
+    $("homeTapBtn").classList.toggle("on", mode === "home");
     $("tapAddBtn").classList.toggle("on", mode === "add");
     $("tapAddBtn").textContent = mode === "add" ? "タップ追加をやめる" : "地図をタップして追加";
     map.getContainer().style.cursor = mode ? "crosshair" : "";
@@ -113,6 +125,36 @@
     getGps().then(function (p) { setStart(p.lat, p.lng, "今いる場所"); map.setView([p.lat, p.lng], 15); })
       .catch(function (e) { $("startStatus").textContent = e.message; $("startStatus").className = "status err"; });
   };
+
+  // ---------- いつもの場所（拠点・帰る場所）と帰りの時間帯 ----------
+  var PLACE = { base: "拠点", home: "帰る場所" };
+  function setPlace(kind, lat, lng, label) {
+    state.cfg[kind] = { lat: lat, lng: lng, label: label };
+    dropPlan(); save(); renderPlaces(); drawMap(false);
+  }
+  function renderPlaces() {
+    ["base", "home"].forEach(function (k) {
+      var p = state.cfg[k], el = $(k + "Status");
+      el.textContent = p ? "✓ 登録済み（" + p.label + "）" : "未設定";
+      el.style.color = p ? "var(--ok)" : "var(--muted)";
+    });
+    $("returnAt").value = String(state.cfg.returnAt);
+    $("buffer").value = String(state.cfg.buffer);
+    $("ruleBuf").textContent = state.cfg.buffer ? "終わりの" + state.cfg.buffer + "分前" : "指定の終わり";
+  }
+  $("placeCard").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-place]"); if (!b) return;
+    var kind = b.dataset.place;
+    if (b.dataset.how === "tap") { setTap(tapMode === kind ? null : kind); return; }
+    var el = $(kind + "Status"); el.textContent = "現在地を調べています…";
+    getGps().then(function (p) { setPlace(kind, p.lat, p.lng, "その時いた場所"); })
+      .catch(function (err) { el.textContent = err.message; el.style.color = "var(--warn)"; });
+  });
+  $("returnAt").onchange = function () { state.cfg.returnAt = +this.value; dropPlan(); save(); };
+  $("buffer").onchange = function () { state.cfg.buffer = +this.value; dropPlan(); save(); renderPlaces(); };
+
+  // 【ルール4】終わる方向：帰りの時間帯なら帰る場所、日中は拠点
+  function destFor(kind) { return kind && state.cfg[kind] ? { lat: state.cfg[kind].lat, lng: state.cfg[kind].lng } : null; }
 
   // ---------- 配達先の追加（国土地理院の住所検索） ----------
   function geocode(address) {
@@ -210,21 +252,29 @@
   }
   function makePlan(from, extra) {
     var todo = state.stops.filter(function (s) { return s.status === "todo"; });
-    var o = opts(extra);
+    var o = opts(extra), kind = null;
+    var home = state.cfg.home ? "home" : null, base = state.cfg.base ? "base" : null;
+    // 今が帰りの時間帯なら帰り道。日中なら拠点に向かう。ただし拠点向きで組んで帰りの時間帯までかかるなら帰り道で組み直す
+    kind = o.startMin >= state.cfg.returnAt ? (home || base) : (base || home);
+    o.end = destFor(kind);
     var res = O.optimize(from, todo, o);
+    if (kind === "base" && home && res.end >= state.cfg.returnAt) {
+      o.end = destFor("home"); kind = "home";
+      res = O.optimize(from, todo, o);
+    }
     var keepDone = state.plan ? state.plan.ids.filter(function (id) { var s = byId(id); return s && s.status !== "todo"; }) : [];
     var rows = state.plan ? state.plan.rows : {};
     res.rows.forEach(function (r) { rows[todo[r.index].id] = r; });
-    state.plan = { ids: keepDone.concat(res.order.map(function (i) { return todo[i].id; })), rows: rows, end: res.end, lateCount: res.lateCount, at: { lat: from.lat, lng: from.lng } };
+    state.plan = { ids: keepDone.concat(res.order.map(function (i) { return todo[i].id; })), rows: rows, end: res.end, endArrive: res.endArrive, endKind: kind, lateCount: res.lateCount, at: { lat: from.lat, lng: from.lng } };
     save(); renderPlan(); drawMap(true); renderStops();
   }
   // 1件終わったら、順番はそのままで到着予定だけ計算し直す
   function retime(from) {
     var ids = state.plan.ids.filter(function (id) { var s = byId(id); return s && s.status === "todo"; });
     var todo = ids.map(byId);
-    var res = O.schedule(from, todo, opts({ startMin: liveMin() }));
+    var res = O.schedule(from, todo, opts({ startMin: liveMin(), end: destFor(state.plan.endKind) }));
     res.rows.forEach(function (r) { state.plan.rows[todo[r.index].id] = r; });
-    state.plan.end = res.end; state.plan.lateCount = res.lateCount; state.plan.at = { lat: from.lat, lng: from.lng };
+    state.plan.end = res.end; state.plan.endArrive = res.endArrive; state.plan.lateCount = res.lateCount; state.plan.at = { lat: from.lat, lng: from.lng };
   }
 
   $("optBtn").onclick = function () {
@@ -265,14 +315,21 @@
     if (s.status === "absent") return h + '<span class="tag absent">不在</span>';
     if (!r) return h;
     h += '<span class="num">' + O.hm(r.arrive) + "着</span>";
-    if (r.late > 0) h += '<span class="tag late">' + Math.ceil(r.late) + "分遅れそう</span>";
+    if (r.late > 0) h += '<span class="tag late">締切' + O.hm(r.deadline) + "に" + Math.ceil(r.late) + "分遅れそう</span>";
+    else if (r.tight) h += '<span class="tag wait">締切' + O.hm(r.deadline) + "ギリギリ</span>";
+    else if (r.am) h += '<span class="tag tw">午前指定の方向</span>';
+    else if (r.wait >= 30) h += '<span class="tag wait">' + O.hm(r.start) + "まで空き時間" + Math.round(r.wait) + "分（休憩・昼食）</span>";
     else if (r.wait >= 1) h += '<span class="tag wait">' + Math.round(r.wait) + "分早い→" + O.hm(r.start) + "まで待つ</span>";
     return h;
   }
   function reason(s, r) {
-    if (r.late > 0) return "⚠ このままだと時間指定に" + Math.ceil(r.late) + "分遅れます。着く前にお客様か営業所へ連絡しましょう。";
+    if (r.late > 0) return "⚠ 締切（" + O.hm(r.deadline) + "）に" + Math.ceil(r.late) + "分遅れます。着く前にお客様か営業所へ連絡しましょう。";
+    if (r.tight) return "締切（" + O.hm(r.deadline) + "）が近いので最優先です。寄り道せずに向かってください。";
     if (r.wait >= 1) return "指定時間より早く着きます。" + O.hm(r.start) + "より前に渡してはいけないので、待つか、近くの指定なしの荷物を先に回って時間を合わせます。";
-    if (s.s != null) return "時間指定（" + O.windowLabel(s.s, s.e) + "）があるので、間に合うようにここを先に回ります。";
+    if (s.s != null) return "時間指定（" + O.windowLabel(s.s, s.e) + "）。締切の" + O.hm(r.deadline) + "まで余裕を持って届けます。";
+    if (r.am) return "午前指定の家の方向にあるので、昼までに配ってしまいます。";
+    var p = state.plan;
+    if (p && p.endKind) return "近くにあり、" + PLACE[p.endKind] + "に向かう流れの途中なので、ここを回ります。";
     return "近くにあり、時間指定にも影響しないので、ここから回ります。";
   }
   function renderPlan() {
@@ -294,6 +351,7 @@
       nb.innerHTML = '<p class="eyebrow">次はここ（' + (p.ids.indexOf(nid) + 1) + "番）</p>" +
         '<p class="addr">' + esc(s.address) + "</p><div class=\"meta\">" + tags(s, r) + "</div>" +
         '<p class="small">' + esc(reason(s, r)) + "</p>" +
+        '<p class="small check">着いたら：配達先の目の前に停める → 表札・部屋番号を指差して「' + esc(s.address) + '、ヨシ」→ 渡す</p>' +
         '<div class="btns"><a class="btn" target="_blank" rel="noopener" href="' + navUrl(s) + '">🧭 ナビ</a>' +
         '<button class="btn ghost" type="button" data-mark="done" data-id="' + nid + '">✓ 完了</button>' +
         '<button class="btn ghost" type="button" data-mark="absent" data-id="' + nid + '">不在</button></div>';
@@ -305,6 +363,8 @@
     $("tip").innerHTML = absent
       ? "不在が" + absent + "件あります。再配達の時間が決まったら、一覧の「もう一度回る」を押すと順番に入れ直します。"
       : "道がふさがっていた・寄り道したなど、予定とずれたら「今いる場所から順番を組み直す」を押してください。";
+    if (p.endKind && todo.length) $("tip").innerHTML += "<br>最後は" + PLACE[p.endKind] + "に向かって終わる順番です（" + PLACE[p.endKind] + "に" + O.hm(p.endArrive) + "ごろ着）。";
+    else if (!state.cfg.base && !state.cfg.home) $("tip").innerHTML += "<br>「いつもの場所」に拠点と帰る場所を登録すると、終わる方向も考えて組みます。";
 
     $("route").innerHTML = p.ids.map(function (id, i) {
       var s = byId(id); if (!s) return "";
@@ -325,6 +385,6 @@
 
   // ---------- 起動 ----------
   if (state.start) { $("startStatus").textContent = "✓ " + (state.start.label || "前回の場所") + "から出発（変える時は上のボタン）"; }
-  renderStops(); renderPlan(); drawMap(true);
+  renderPlaces(); renderStops(); renderPlan(); drawMap(true);
   if (state.plan) $("optBtn").textContent = "順番を決め直す";
 })();
