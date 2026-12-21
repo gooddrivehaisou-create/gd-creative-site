@@ -105,6 +105,11 @@ details summary{cursor:pointer;font-weight:700}
 .sticky{position:fixed;left:0;right:0;bottom:0;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%);z-index:10}
 .sticky .btn{max-width:640px;margin:0 auto;display:flex}
 .leaflet-container{font-family:var(--body)}
+.pop{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.pop p{margin:0}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.slot{font:inherit;font-weight:700;font-size:13px;padding:7px 2px;border-radius:10px;cursor:pointer;border:2px solid var(--c);background:#fff;color:#1d1a14}
+.slot.on{background:var(--c);color:var(--t)}
 </style>
 </head>
 <body>

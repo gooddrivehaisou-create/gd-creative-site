@@ -45,7 +45,8 @@
   function navUrl(s) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + s.lat.toFixed(6) + "," + s.lng.toFixed(6); }
 
   // ---------- 地図 ----------
-  var map = L.map("map", { zoomControl: true }).setView(state.start ? [state.start.lat, state.start.lng] : [35.775, 139.805], 14);
+  var map = L.map("map", { zoomControl: false }).setView(state.start ? [state.start.lat, state.start.lng] : [35.775, 139.805], 14);
+  L.control.zoom({ position: "bottomleft" }).addTo(map);
   L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
     maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
   }).addTo(map);
@@ -86,8 +87,7 @@
       var m = L.marker([s.lat, s.lng], {
         icon: icon(cls, planNo[s.id] || ""), draggable: !state.plan, zIndexOffset: s.id === nextId ? 900 : 0,
       }).addTo(layer);
-      m.bindPopup("<b>" + esc(s.address) + "</b><br>" + esc(O.windowLabel(s.s, s.e)) +
-        (state.plan ? "" : '<br><span style="font-size:12px">ピンを長押しで動かせます</span>'));
+      m.bindPopup(function () { return slotPopup(s); }, { minWidth: 220, maxWidth: 260 });
       m.on("dragend", function () { var p = m.getLatLng(); s.lat = p.lat; s.lng = p.lng; save(); });
       pts.push([s.lat, s.lng]);
     });
@@ -245,8 +245,7 @@
   $("stopList").addEventListener("change", function (e) {
     var sel = e.target.closest("select"); if (!sel) return;
     var s = byId(+sel.dataset.id); var v = sel.value;
-    if (v !== "c") { s.s = O.PRESETS[+v].s; s.e = O.PRESETS[+v].e; }
-    dropPlan(); save(); renderStops(); drawMap(false);
+    if (v !== "c") setSlot(s.id, +v);
   });
   $("stopList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-del]"); if (!b) return;
@@ -258,6 +257,34 @@
     state.stops = []; state.plan = null; save(); renderStops(); renderPlan(); drawMap(false);
   };
   function dropPlan() { if (state.plan) { state.plan = null; renderPlan(); } }
+
+  // ピンを押した時の吹き出し：時間指定をあとから変える（再配達の時間が決まった時など）
+  function slotPopup(s) {
+    var el = document.createElement("div");
+    el.className = "pop";
+    var cur = slotCls(s);
+    el.innerHTML = "<b>" + esc(s.address) + "</b>" +
+      (s.status === "absent" ? '<p class="small" style="color:var(--warn)">不在。時間を選ぶと、もう一度回る順番に入れます。</p>' : "") +
+      '<p class="small">時間指定：</p><div class="slots">' +
+      O.PRESETS.map(function (p, i) {
+        return '<button type="button" class="slot s' + i + (cur === "s" + i ? " on" : "") + '" data-slot="' + i + '">' + p.label + "</button>";
+      }).join("") + "</div>" +
+      (state.plan ? "" : '<p class="small muted">位置がずれていたら、ピンを長押しで動かせます</p>');
+    el.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-slot]"); if (!b) return;
+      map.closePopup();
+      setSlot(s.id, +b.dataset.slot);
+    });
+    return el;
+  }
+  // 時間指定を変える。順番がもう決まっていれば、今いる所から組み直す
+  function setSlot(id, i) {
+    var s = byId(id);
+    s.s = O.PRESETS[i].s; s.e = O.PRESETS[i].e;
+    if (s.status === "absent") s.status = "todo";
+    if (state.plan) { makePlan(state.plan.at, { startMin: liveMin() }); return; }
+    save(); renderStops(); drawMap(false);
+  }
 
   // ---------- 順番を決める ----------
   function firstTodo() {
