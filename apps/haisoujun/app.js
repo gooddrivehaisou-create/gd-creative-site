@@ -297,20 +297,39 @@
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  $("addBtn").onclick = function () {
-    var lines = $("paste").value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    if (!lines.length) { $("addStatus").textContent = "住所を入れてください"; return; }
-    var btn = $("addBtn"); btn.disabled = true;
-    var failed = [], added = 0, i = 0;
+  // 貼り付けた文から配達先を作って地図に置く。GODOORの「住所／建物名／指定なし」が別々の行でも1件にまとめる
+  var adding = false;
+  function addFromText(text, done) {
     var st = $("addStatus"); st.className = "status";
+    var r = O.pasteStops(text);
+    var lines = r.lines;
+    // 番地の形が1つもなければ、1行1件として住所検索にかける（「足立区千住」だけ等）
+    if (!lines.length) { lines = String(text || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean); r.unused = []; }
+    if (!lines.length) { st.textContent = "住所が入っていません"; if (done) done(); return; }
+    // もう置いてある家は二重にしない（1件ずつ貼っていく時に同じのを2回貼っても大丈夫）
+    var have = {};
+    state.stops.forEach(function (x) { have[O.addrKey(x.address) + "|" + (x.name || "")] = true; });
+    var dup = 0;
+    lines = lines.filter(function (l) { var p = O.parseLine(l), k = O.addrKey(p.address) + "|" + (p.name || ""); if (have[k]) { dup++; return false; } have[k] = true; return true; });
+    adding = true; $("addBtn").disabled = true; $("pasteBtn").disabled = true;
+    var failed = [], added = [], i = 0;
     (function next() {
       if (i >= lines.length) {
-        btn.disabled = false;
+        adding = false; $("addBtn").disabled = false; $("pasteBtn").disabled = false;
         $("paste").value = failed.join("\n");
-        st.textContent = added + "件を地図に置きました" + (failed.length ? "。見つからなかった" + failed.length + "件を上に残しています（住所を直すか「地図をタップして追加」で置いてください）" : "");
-        st.className = failed.length ? "status err" : "status";
-        applyShared(); dropPlan(); save(); renderStops(); drawMap(true);
-        fetchShared(true);
+        var msg = [];
+        if (added.length === 1) msg.push("「" + added[0].address + (added[0].name ? " " + added[0].name : "") + "」を置きました");
+        else if (added.length) msg.push(added.length + "件を地図に置きました");
+        if (dup) msg.push(dup + "件はもう置いてあるので飛ばしました");
+        if (failed.length) msg.push("見つからなかった" + failed.length + "件を上の欄に残しています（住所を直して「地図に置く」か、「地図をタップして追加」で置いてください）");
+        if (!msg.length) msg.push("置ける住所がありませんでした");
+        st.textContent = msg.join("。");
+        st.className = failed.length || !added.length ? "status err" : "status";
+        if (added.length) {
+          applyShared(); dropPlan(); save(); renderStops(); drawMap(true);
+          fetchShared(true);
+        }
+        if (done) done();
         return;
       }
       var line = lines[i++];
@@ -320,11 +339,32 @@
       geocode(p.address).then(function (pos) {
         if (!pos) { failed.push(line); return; }
         touchDay();
-        state.stops.push({ id: state.seq++, address: p.address, name: p.name, memo: "", lat: pos.lat, lng: pos.lng, s: p.s, e: p.e, status: "todo" });
-        added++;
+        var stop = { id: state.seq++, address: p.address, name: p.name, memo: "", lat: pos.lat, lng: pos.lng, s: p.s, e: p.e, status: "todo" };
+        state.stops.push(stop); added.push(stop);
       }).catch(function () { failed.push(line); })
         .then(function () { return wait(150); }).then(next);
     })();
+  }
+
+  $("addBtn").onclick = function () {
+    if (adding) return;
+    if (!$("paste").value.trim()) { $("addStatus").textContent = "住所を入れてください"; $("paste").focus(); return; }
+    addFromText($("paste").value);
+  };
+  // 「貼る」ボタン：コピーした文をそのまま読んで、すぐ地図に置く
+  $("pasteBtn").onclick = function () {
+    if (adding) return;
+    var st = $("addStatus");
+    function manual() {
+      st.className = "status";
+      st.textContent = "下の欄を長押しして「ペースト」を押し、「地図に置く」を押してください";
+      $("pasteMore").open = true; $("paste").focus();
+    }
+    if (!navigator.clipboard || !navigator.clipboard.readText) return manual();
+    navigator.clipboard.readText().then(function (t) {
+      if (!t || !t.trim()) { st.className = "status err"; st.textContent = "コピーされた文字がありません。GODOORで住所を長押ししてコピーしてから押してください"; return; }
+      addFromText(t);
+    }).catch(manual);
   };
 
   // ---------- スクショから住所を読み取る（スマホの中で文字を読む Tesseract.js。無料） ----------
@@ -351,7 +391,7 @@
       return Tesseract.createWorker("jpn", 1, o);
     }).then(function (w) { ocrWorker = w; return w; });
   }
-  $("ocrBtn").onclick = function () { $("ocrFile").click(); };
+  $("ocrBtn").onclick = function () { $("pasteMore").open = true; $("ocrFile").click(); };
   $("ocrFile").onchange = function () {
     var files = Array.prototype.slice.call(this.files || []);
     this.value = "";

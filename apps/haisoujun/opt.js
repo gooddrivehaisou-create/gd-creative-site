@@ -73,34 +73,60 @@
   }
   var OCR_ADDR = /((?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)?[^\s\d]{1,8}?[区市郡][^\s]{0,12}?\d+(?:丁目|番地?|号|-)\d*(?:[-の番号]\d+)*(?:号)?)/;
   var OCR_SLOT = /(指定なし|午前中?|(\d{1,2})(?::\d{2})?時?\s*-\s*(\d{1,2})(?::\d{2})?時?)/;
-  function ocrStops(text) {
-    var out = [], cur = null;
-    String(text || "").split(/\r?\n/).map(ocrClean).filter(Boolean).forEach(function (line) {
+  // 貼り付けた文・スクショの文字から配達先をまとめる。
+  // 住所の行で1件が始まり、その下の行は建物名、「指定なし／午前中／14:00-16:00」は時間指定。
+  // 1行に「住所 建物名 14-16」と書いた形もそのまま読める。
+  // loose=true（貼り付け）：区・市がなくても「千住1-2-3」のような番地があれば住所とみなす
+  function slotFrom(sm) {
+    if (sm[1] === "指定なし") return "-";
+    if (/^午前/.test(sm[1])) return "午前中";
+    if (+sm[2] >= 6 && +sm[3] <= 24 && +sm[3] > +sm[2]) return sm[2] + "-" + sm[3];
+    return "";
+  }
+  function pasteClean(line) {
+    var t = String(line || "").replace(/[①-⑳]/g, function (c) { return String(CIRCLED.indexOf(c) + 1); });
+    return z2h(t).replace(/[Ａ-Ｚａ-ｚ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/[\u3000\t]/g, " ").replace(/\s+/g, " ")
+      .replace(/(\d時?)\s*[~〜～ー－−‐―]\s*(?=\d)/g, "$1-").trim();
+  }
+  var LOOSE_ADDR = /[^\d\s][\s]*\d+\s*(?:丁目|番地?|[-－ー−‐])\s*\d/;
+  var SLOT_ONLY = /^(指定なし|午前中?|\d{1,2}(?::\d{2})?\s*時?\s*-)/;
+  function blockStops(text, loose) {
+    var out = [], unused = [], cur = null;
+    String(text || "").split(/\r?\n/).forEach(function (raw) {
+      var line = loose ? pasteClean(raw) : ocrClean(raw);
+      if (!line) return;
       var m = line.match(OCR_ADDR);
-      if (m) {
+      var isAddr = m || (loose && LOOSE_ADDR.test(line) && !SLOT_ONLY.test(line));
+      if (isAddr) {
         if (cur) out.push(cur);
-        cur = { address: m[1], name: "", slot: "" };
-        line = line.slice(m.index + m[1].length).trim();
-        if (!line) return;
+        var rest = m ? line.slice(m.index) : line;
+        // 住所の行の時間指定は行の終わりだけ見る（番地の「6-7」を時間とまちがえないため）
+        var slot = "";
+        if (/\s指定なし$/.test(rest)) { slot = "-"; rest = rest.replace(/\s指定なし$/, ""); }
+        var p = parseLine(rest);
+        if (!slot && p.s != null) slot = windowLabel(p.s, p.e);
+        cur = { address: p.address, name: p.name, slot: slot };
+        return;
       }
-      if (!cur) return;
+      if (!cur) { unused.push(raw.trim()); return; }
       var sm = line.match(OCR_SLOT);
-      if (sm && !cur.slot) {
-        if (sm[1] === "指定なし") cur.slot = "-";
-        else if (/^午前/.test(sm[1])) cur.slot = "午前中";
-        else if (+sm[2] >= 6 && +sm[3] <= 24 && +sm[3] > +sm[2]) cur.slot = sm[2] + "-" + sm[3];
-        line = (line.slice(0, sm.index) + line.slice(sm.index + sm[1].length)).trim();
-      }
+      if (sm) { if (!cur.slot) cur.slot = slotFrom(sm); return; }
       // 住所のすぐ下の、それらしい短い行は建物名（記号だらけの行はゴミとして捨てる）
       var jp = (line.match(/[ぁ-んァ-ヶ一-龠々・ー]/g) || []).length;
-      if (!cur.name && !cur.slot && line.length >= 2 && line.length <= 30 && jp >= line.replace(/[\s\d\-]/g, "").length * 0.7) cur.name = line;
+      var looks = line.length >= 2 && line.length <= 30 && jp >= line.replace(/[\s\d\-]/g, "").length * 0.7;
+      if (!cur.name && !cur.slot && looks) cur.name = line;
+      else if (loose) unused.push(raw.trim());
     });
     if (cur) out.push(cur);
-    // 同じ住所が何度も出たら1つにまとめる（同じ画面を2回撮った時など）
+    // 同じ家が何度も出たら1つにまとめる（同じ画面を2回撮った・2回貼った時など）
     var seen = {};
-    return out.filter(function (o) { var k = addrKey(o.address) + "|" + o.name; if (seen[k]) return false; seen[k] = true; return true; })
+    var lines = out.filter(function (o) { var k = addrKey(o.address) + "|" + o.name; if (seen[k]) return false; seen[k] = true; return true; })
       .map(function (o) { return o.address + (o.name ? " " + o.name : "") + (o.slot && o.slot !== "-" ? " " + o.slot : ""); });
+    return { lines: lines, unused: unused };
   }
+  function ocrStops(text) { return blockStops(text, false).lines; }
+  function pasteStops(text) { return blockStops(text, true); }
 
   function haversineKm(a, b) {
     var R = 6371, toR = Math.PI / 180;
@@ -275,6 +301,6 @@
     return result(stops.map(function (_, i) { return i + 1; }), c);
   }
 
-  root.HaisoOpt = { ocrStops: ocrStops, addrKey: addrKey, NOON: NOON, optimize: optimize, schedule: schedule, parseLine: parseLine, PRESETS: PRESETS, windowLabel: windowLabel, hm: hm, haversineKm: haversineKm };
+  root.HaisoOpt = { pasteStops: pasteStops, ocrStops: ocrStops, addrKey: addrKey, NOON: NOON, optimize: optimize, schedule: schedule, parseLine: parseLine, PRESETS: PRESETS, windowLabel: windowLabel, hm: hm, haversineKm: haversineKm };
   if (typeof module !== "undefined") module.exports = root.HaisoOpt;
 })(typeof window !== "undefined" ? window : globalThis);
