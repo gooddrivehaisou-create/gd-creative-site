@@ -52,6 +52,14 @@
     return { address: address, name: name, s: s, e: e };
   }
 
+  // 同じ家かどうかを見るための住所キー。全角半角・空白・「丁目/番地/号」の書き方の違いをそろえる
+  function addrKey(address) {
+    return z2h(String(address || ""))
+      .replace(/[\s\u3000]/g, "").replace(/^東京都/, "")
+      .replace(/[‐－ー−―の]/g, "-").replace(/丁目|番地|番|号/g, "-")
+      .replace(/-+/g, "-").replace(/-$/, "");
+  }
+
   function haversineKm(a, b) {
     var R = 6371, toR = Math.PI / 180;
     var dLat = (b.lat - a.lat) * toR, dLng = (b.lng - a.lng) * toR;
@@ -225,6 +233,6 @@
     return result(stops.map(function (_, i) { return i + 1; }), c);
   }
 
-  root.HaisoOpt = { NOON: NOON, optimize: optimize, schedule: schedule, parseLine: parseLine, PRESETS: PRESETS, windowLabel: windowLabel, hm: hm, haversineKm: haversineKm };
+  root.HaisoOpt = { addrKey: addrKey, NOON: NOON, optimize: optimize, schedule: schedule, parseLine: parseLine, PRESETS: PRESETS, windowLabel: windowLabel, hm: hm, haversineKm: haversineKm };
   if (typeof module !== "undefined") module.exports = root.HaisoOpt;
 })(typeof window !== "undefined" ? window : globalThis);

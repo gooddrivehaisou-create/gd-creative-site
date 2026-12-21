@@ -76,6 +76,7 @@ select{width:auto;padding:6px 8px;font-size:14px}
 .pin.home{background:#24804f}
 .place{display:flex;flex-direction:column;gap:6px}
 .rules ol{margin:8px 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;z-index:20;max-width:90vw;text-align:center}
 .check{border-top:1px dashed var(--b);padding-top:8px;font-weight:700}
 .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .summary div{background:var(--bg);border-radius:10px;padding:8px 4px}
@@ -171,6 +172,13 @@ details summary{cursor:pointer;font-weight:700}
         <button class="btn ghost sm" type="button" data-place="home" data-how="tap" id="homeTapBtn">地図をタップ</button>
       </div>
     </div>
+    <div class="place" id="shareBox">
+      <p><strong>誤配メモの共有</strong> <span class="small" id="shareStatus"></span></p>
+      <div class="grid2">
+        <label>会社コード<input type="text" id="code" autocomplete="off" placeholder="声の業務記録と同じ"></label>
+        <label>自分の名前<input type="text" id="me" autocomplete="name" placeholder="例：山田"></label>
+      </div>
+    </div>
     <div class="grid2">
       <label>帰りの時間帯
         <select id="returnAt">
@@ -235,9 +243,11 @@ details summary{cursor:pointer;font-weight:700}
   </section>
 </div>
 
+<div class="toast" id="toast" hidden></div>
 <div class="sticky"><button class="btn big" id="optBtn" type="button">順番を決める</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../config.js"></script>
 <script src="opt.js"></script>
 <script src="app.js"></script>
 </body>

@@ -171,6 +171,93 @@
   // 【ルール4】終わる方向：帰りの時間帯なら帰る場所、日中は拠点
   function destFor(kind) { return kind && state.cfg[kind] ? { lat: state.cfg[kind].lat, lng: state.cfg[kind].lng } : null; }
 
+  // ---------- 誤配メモの共有（声の業務記録と同じ会社のスプレッドシート「誤配メモ」） ----------
+  var SHEET_URL = (window.GD_SHEET && window.GD_SHEET.url) || "";
+  state.shared = state.shared || { list: [], at: 0 };
+  state.memoQueue = state.memoQueue || [];
+  (function () {
+    // 会社コード：URLの ?c=… ＞ このアプリの設定 ＞ 声の業務記録に入れたもの
+    try {
+      var q = new URLSearchParams(location.search).get("c");
+      if (q) { state.cfg.code = q; history.replaceState(null, "", location.pathname); }
+    } catch (e) {}
+    try {
+      var pr = (JSON.parse(localStorage.getItem("gd-gyomukiroku")) || {}).profile || {};
+      if (!state.cfg.code && pr.code) state.cfg.code = pr.code;
+      if (!state.cfg.me && pr.name) state.cfg.me = pr.name;
+    } catch (e) {}
+  })();
+  function canShare() { return !!(SHEET_URL && state.cfg.code); }
+  function shareable(s) { return !/^地図で置いた場所/.test(s.address); }
+  function shareStatus(text, bad) {
+    var el = $("shareStatus");
+    el.textContent = text; el.style.color = bad ? "var(--warn)" : "var(--ok)";
+  }
+  var toastTimer;
+  function toast(text) {
+    var t = $("toast"); t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  // みんなのメモを配達先に当てはめる（同じ住所キーの家）
+  function applyShared() {
+    var map = {};
+    state.shared.list.forEach(function (m) { map[m.key] = m; });
+    state.stops.forEach(function (s) {
+      if (!shareable(s)) return;
+      var m = map[O.addrKey(s.address)];
+      if (!m) return;
+      s.memo = m.memo; s.memoBy = m.by;
+      if (m.name) s.name = m.name;
+    });
+  }
+  function fetchShared(force) {
+    if (!SHEET_URL) { $("shareBox").hidden = true; return Promise.resolve(); }
+    if (!state.cfg.code) { shareStatus("会社コードを入れると共有されます", true); return Promise.resolve(); }
+    if (!force && Date.now() - state.shared.at < 5 * 60000) { shareStatus("共有中（" + state.shared.list.length + "件）"); return Promise.resolve(); }
+    return fetch(SHEET_URL + "?action=memos&code=" + encodeURIComponent(state.cfg.code))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok && j.memos) {
+          state.shared = { list: j.memos, at: Date.now() };
+          shareStatus("共有中（" + j.memos.length + "件）");
+          applyShared(); save(); renderStops(); renderPlan(); drawMap(false);
+          return flushQueue();
+        }
+        if (j && j.ok) shareStatus("管理者がスプレッドシートのプログラムを更新すると使えます", true);
+        else if (j && j.error === "bad_code") shareStatus("会社コードが違います", true);
+        else shareStatus("今は共有できません", true);
+      })
+      .catch(function () { shareStatus("電波が戻ったら共有します", true); });
+  }
+  function flushQueue() {
+    if (!canShare() || !state.memoQueue.length) return Promise.resolve();
+    var rec = state.memoQueue[0];
+    return fetch(SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ kind: "memo", code: state.cfg.code, memo: rec }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { state.memoQueue.shift(); save(); toast("メモをみんなに共有しました"); return flushQueue(); }
+        if (j && j.error === "bad_kind") shareStatus("管理者がスプレッドシートのプログラムを更新すると使えます", true);
+        else if (j && j.error === "bad_code") shareStatus("会社コードが違います", true);
+      })
+      .catch(function () { toast("電波が戻ったら共有します"); });
+  }
+  function saveMemo(s, name, memo) {
+    s.name = name; s.memo = memo; s.memoBy = memo ? state.cfg.me || "" : "";
+    if (shareable(s)) {
+      var rec = { key: O.addrKey(s.address), address: s.address, name: name, memo: memo, lat: s.lat, lng: s.lng, by: state.cfg.me || "", at: new Date().toISOString() };
+      state.shared.list = state.shared.list.filter(function (m) { return m.key !== rec.key; });
+      if (name || memo) state.shared.list.push(rec);
+      state.memoQueue = state.memoQueue.filter(function (m) { return m.key !== rec.key; }).concat([rec]);
+      applyShared();
+    }
+    save(); renderStops(); renderPlan(); drawMap(false);
+    if (canShare() && shareable(s)) flushQueue(); else toast("このスマホに保存しました");
+  }
+  $("code").value = state.cfg.code || "";
+  $("me").value = state.cfg.me || "";
+  $("code").onchange = function () { state.cfg.code = this.value.trim(); save(); fetchShared(true); };
+  $("me").onchange = function () { state.cfg.me = this.value.trim(); save(); };
+
   // ---------- 配達先の追加（国土地理院の住所検索） ----------
   function geocode(address) {
     return fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q=" + encodeURIComponent(address))
@@ -203,7 +290,8 @@
         $("paste").value = failed.join("\n");
         st.textContent = added + "件を地図に置きました" + (failed.length ? "。見つからなかった" + failed.length + "件を上に残しています（住所を直すか「地図をタップして追加」で置いてください）" : "");
         st.className = failed.length ? "status err" : "status";
-        dropPlan(); save(); renderStops(); drawMap(true);
+        applyShared(); dropPlan(); save(); renderStops(); drawMap(true);
+        fetchShared(true);
         return;
       }
       var line = lines[i++];
@@ -268,6 +356,7 @@
       '<label class="small">建物名・名前<input type="text" data-f="name" placeholder="例：コーポ・アライ 101" value="' + esc(s.name || "") + '"></label>' +
       '<label class="small">メモ（誤配しやすい・入口など）<textarea data-f="memo" rows="2" placeholder="例：手前の新井さん宅と間違えやすい">' + esc(s.memo || "") + "</textarea></label>" +
       '<button type="button" class="btn sm" data-save>メモを保存</button>' +
+      '<p class="small muted">' + (!shareable(s) ? "地図で置いた場所のメモは、このスマホだけに残ります" : canShare() ? "保存すると、会社のドライバーみんなに共有されます" + (s.memoBy ? "（今のメモ：" + esc(s.memoBy) + "さん）" : "") : "このスマホだけに残ります（会社コードを入れると共有）") + "</p>" +
       (s.status === "absent" ? '<p class="small" style="color:var(--warn)">不在。時間を選ぶと、もう一度回る順番に入れます。</p>' : "") +
       '<p class="small">時間指定：</p><div class="slots">' +
       O.PRESETS.map(function (p, i) {
@@ -276,9 +365,8 @@
       (state.plan ? "" : '<p class="small muted">位置がずれていたら、ピンを長押しで動かせます</p>');
     el.addEventListener("click", function (e) {
       if (e.target.closest("[data-save]")) {
-        s.name = el.querySelector('[data-f="name"]').value.trim();
-        s.memo = el.querySelector('[data-f="memo"]').value.trim();
-        map.closePopup(); save(); renderStops(); renderPlan(); drawMap(false);
+        map.closePopup();
+        saveMemo(s, el.querySelector('[data-f="name"]').value.trim(), el.querySelector('[data-f="memo"]').value.trim());
         return;
       }
       var b = e.target.closest("[data-slot]"); if (!b) return;
@@ -290,7 +378,7 @@
   // 住所＋建物名＋メモの表示（一覧・順番で共通）
   function label(s) {
     return esc(s.address) + (s.name ? '<span class="bname">' + esc(s.name) + "</span>" : "") +
-      (s.memo ? '<span class="memo">⚠ ' + esc(s.memo) + "</span>" : "");
+      (s.memo ? '<span class="memo">⚠ ' + esc(s.memo) + (s.memoBy ? "（" + esc(s.memoBy) + "）" : "") + "</span>" : "");
   }
   // 時間指定を変える。順番がもう決まっていれば、今いる所から組み直す
   function setSlot(id, i) {
@@ -407,7 +495,7 @@
       var s = byId(nid), r = p.rows[nid];
       nb.innerHTML = '<p class="eyebrow">次はここ（' + (p.ids.indexOf(nid) + 1) + "番）</p>" +
         (s.name ? '<p class="addr">' + esc(s.name) + '</p><p class="small">' + esc(s.address) + "</p>" : '<p class="addr">' + esc(s.address) + "</p>") +
-        (s.memo ? '<p class="memo big">⚠ ' + esc(s.memo) + "</p>" : "") +
+        (s.memo ? '<p class="memo big">⚠ ' + esc(s.memo) + (s.memoBy ? '<span class="small">（' + esc(s.memoBy) + "さんのメモ）</span>" : "") + "</p>" : "") +
         "<div class=\"meta\">" + tags(s, r) + "</div>" +
         '<p class="small">' + esc(reason(s, r)) + "</p>" +
         '<p class="small check">着いたら：配達先の目の前に停める → 表札・部屋番号を指差して「' + esc(s.name || s.address) + '、ヨシ」→ 渡す</p>' +
@@ -444,6 +532,8 @@
 
   // ---------- 起動 ----------
   if (state.start) { $("startStatus").textContent = "✓ " + (state.start.label || "前回の場所") + "から出発（変える時は上のボタン）"; }
-  renderPlaces(); renderStops(); renderPlan(); drawMap(true);
+  applyShared(); renderPlaces(); renderStops(); renderPlan(); drawMap(true);
+  fetchShared(false);
+  window.addEventListener("online", function () { flushQueue(); });
   if (state.plan) $("optBtn").textContent = "順番を決め直す";
 })();
