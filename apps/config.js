@@ -14,3 +14,8 @@ window.GD_CONTACT = {
 window.GD_SHEET = {
   url: "https://script.google.com/macros/s/AKfycbxODT1plgiO98o2wnaVwLsvoZBURP-Azc1vKMYxUYskIkeqcb7pRe-Q_cc-EbigLMCJ/exec",
 };
+
+// 配達順ナビ → 誤配メモの共有。apps/haisoujun/sheet/Memo.gs を公開した「ウェブアプリのURL」を入れる（空なら共有しない）
+window.GD_MEMO = {
+  url: "",
+};

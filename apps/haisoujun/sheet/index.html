@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>誤配メモ共有の設定</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+/* Layout: 管理者がパソコンで上から順にこなす手順書。番号つきの段と、コピーするコード */
+:root{
+  --bg:#f5f3ee; --surface:#fff; --ink:#1d1a14; --muted:#655f52; --line:#e4dfd3;
+  --b:#d9900f; --b-soft:#fbf0d9; --b-ink:#8a5600; --on-b:#1d1606; --code:#1e1b15; --code-ink:#efe9dc;
+  --warn:#b4372c; --warn-soft:#fbe9e7;
+  --display:"Dela Gothic One","Hiragino Kaku Gothic StdN",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#13110d; --surface:#1e1b15; --ink:#efe9dc; --muted:#a79f8e; --line:#332e24;
+  --b:#f1b23e; --b-soft:#3a2e17; --b-ink:#f6c870; --on-b:#1d1606; --code:#0d0c09; --code-ink:#efe9dc;
+  --warn:#ff8a7d; --warn-soft:#3a1f1d; color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.75;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 56px;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--display);font-weight:400;margin:0;line-height:1.35;text-wrap:balance}
+h1{font-size:clamp(23px,6vw,30px)} h2{font-size:17px}
+p{margin:0}
+.muted{color:var(--muted)} .small{font-size:13.5px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;grid-template-columns:34px 1fr;gap:12px}
+.step>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.n{width:34px;height:34px;border-radius:50%;background:var(--b);color:var(--on-b);font-family:var(--mono);font-weight:600;display:grid;place-items:center}
+ul,ol{margin:0;padding-left:1.3em}
+b.ui{background:var(--b-soft);color:var(--b-ink);border-radius:5px;padding:0 6px;font-weight:700}
+code{font-family:var(--mono);font-size:13px;background:var(--b-soft);color:var(--b-ink);padding:1px 5px;border-radius:4px;word-break:break-all}
+.codebox{position:relative}
+.codebox pre{margin:0;background:var(--code);color:var(--code-ink);border-radius:10px;padding:12px;font-family:var(--mono);font-size:12px;line-height:1.55;max-height:280px;overflow:auto}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;background:var(--b);color:var(--on-b);align-self:flex-start}
+.btn:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.tip{font-size:13px;color:var(--muted);border-left:3px solid var(--b);padding-left:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <span class="eyebrow">配達順ナビ ・ 管理者向け</span>
+    <h1>誤配メモをみんなで共有する</h1>
+    <p class="muted">ドライバーがピンに書いた「誤配しやすい」などのメモが、会社のGoogleスプレッドシートにたまり、ほかのドライバーのアプリにも出るようになります。最初に1回だけ設定します。スマホでもパソコンでもできます（10〜15分・無料）。</p>
+  </header>
+
+  <section class="step"><span class="n">1</span><div>
+    <h2>このページを「2つ」開いておく</h2>
+    <p>このページは、プログラムをコピーするのに使います。もう1つのタブで、次の手順のGoogleの画面を開きます。</p>
+    <p class="tip">スマホなら、Safari（iPhone）かChrome（Android）で進めてください。LINEの中のブラウザだとうまくいきません。</p>
+  </div></section>
+
+  <section class="step"><span class="n">2</span><div>
+    <h2>Apps Script を開く</h2>
+    <ol>
+      <li>新しいタブで <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com</b>（新しいプロジェクト）</a> を開き、Googleアカウントでログイン</li>
+      <li><b>スマホの場合</b>：画面が崩れたり「アプリを使ってください」と出たら、パソコン用の表示に切り替えます
+        <ul>
+          <li>iPhone（Safari）：アドレス欄の左の <b class="ui">ぁあ</b> →「デスクトップ用Webサイトを表示」</li>
+          <li>Android（Chrome）：右上の <b class="ui">︙</b> →「PC版サイト」にチェック</li>
+        </ul>
+      </li>
+      <li>「無題のプロジェクト」の編集画面が開けばOK（開かない時は「新しいプロジェクト」を押す）</li>
+    </ol>
+    <p class="tip">文字が小さい時は、2本指で広げて拡大してください。</p>
+  </div></section>
+
+  <section class="step"><span class="n">3</span><div>
+    <h2>プログラムを貼る</h2>
+    <ol>
+      <li>このページに戻って「プログラムをコピー」を押す</li>
+      <li>Apps Scriptのタブに戻り、最初から入っている <code>function myFunction() {…}</code> の文字を全部消す<br><span class="small muted">スマホ：文字を長押し →「すべてを選択」→ 削除</span></li>
+      <li>同じ場所を長押し →「ペースト」</li>
+    </ol>
+    <div class="codebox"><pre id="code">読み込んでいます…</pre></div>
+    <button class="btn" type="button" id="copy">プログラムをコピー</button>
+  </div></section>
+
+  <section class="step"><span class="n">4</span><div>
+    <h2>保存する</h2>
+    <p>上のフロッピーディスクのマーク（保存）を押します。書きかえる所はありません。</p>
+  </div></section>
+
+  <section class="step"><span class="n">5</span><div>
+    <h2>ウェブアプリとして公開する</h2>
+    <ol>
+      <li>右上の青い <b class="ui">デプロイ</b> →「新しいデプロイ」</li>
+      <li>「種類の選択」の歯車マーク → <b class="ui">ウェブアプリ</b></li>
+      <li>「次のユーザーとして実行」：<b>自分</b> ／「アクセスできるユーザー」：<b>全員</b></li>
+      <li><b class="ui">デプロイ</b> →「アクセスを承認」→ 自分のGoogleアカウントを選ぶ</li>
+      <li>「Googleはこのアプリを検証していません」と出たら：左下の <b>詳細</b> →「（プロジェクト名）（安全ではないページ）に移動」→ <b>許可</b><br><span class="small muted">自分で作ったプログラムなので問題ありません。</span></li>
+      <li>「ウェブアプリ」の下のURL（<code>https://script.google.com/macros/s/…/exec</code>）の <b>コピー</b> を押す</li>
+    </ol>
+  </div></section>
+
+  <section class="step"><span class="n">6</span><div>
+    <h2>URLを開いて確かめる → 私に送る</h2>
+    <ol>
+      <li>コピーしたURLを、新しいタブで開く</li>
+      <li><code>"ok":true</code> と <code>"app":"haisou-memo"</code> が出ればOK。このとき、Googleドライブ（スプレッドシートのアプリ）に <b>「誤配メモ（配達順ナビ）」</b> が自動でできます</li>
+      <li>そのURLを、Claudeとの会話に貼って送ってください。アプリにつないで反映します</li>
+    </ol>
+  </div></section>
+
+  <section class="step"><span class="n">7</span><div>
+    <h2>ドライバーは何もしなくてOK</h2>
+    <p>URLをアプリに反映したら、ドライバーがピンを押して書いたメモが、自動でみんなに共有されます。会社コードの入力もいりません。</p>
+    <p class="tip">アプリに返すのは「住所を暗号化したキー・建物名・メモ・書いた人」だけです。住所と位置は、このスプレッドシートにだけ残ります。</p>
+  </div></section>
+
+  <p class="warn">プログラムを後から書きかえた時は、<b>デプロイ</b> → <b>デプロイを管理</b> → 鉛筆マーク → バージョン「新バージョン」→ デプロイ、で更新してください（URLは変わりません）。</p>
+</div>
+<script>
+(function(){
+  var pre=document.getElementById('code'),btn=document.getElementById('copy'),text='';
+  fetch('Memo.gs',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){text=t;pre.textContent=t})
+    .catch(function(){pre.textContent='読み込めませんでした。ページを開き直してください。'});
+  btn.onclick=function(){
+    if(!text)return;
+    navigator.clipboard.writeText(text).then(function(){btn.textContent='コピーしました'},function(){
+      var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='選択しました。Ctrl+C でコピーしてください';
+    });
+  };
+})();
+</script>
+</body>
+</html>

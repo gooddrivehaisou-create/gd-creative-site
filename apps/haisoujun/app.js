@@ -171,24 +171,30 @@
   // 【ルール4】終わる方向：帰りの時間帯なら帰る場所、日中は拠点
   function destFor(kind) { return kind && state.cfg[kind] ? { lat: state.cfg[kind].lat, lng: state.cfg[kind].lng } : null; }
 
-  // ---------- 誤配メモの共有（声の業務記録と同じ会社のスプレッドシート「誤配メモ」） ----------
-  var SHEET_URL = (window.GD_SHEET && window.GD_SHEET.url) || "";
+  // ---------- 誤配メモの共有（スプレッドシート「誤配メモ（配達順ナビ）」。sheet/Memo.gs） ----------
+  // 会社コードはいらない。住所はそのまま送らず、そろえた住所を暗号化（SHA-256）したキーで同じ家を見分ける
+  var MEMO_URL = (window.GD_MEMO && window.GD_MEMO.url) || "";
   state.shared = state.shared || { list: [], at: 0 };
   state.memoQueue = state.memoQueue || [];
-  (function () {
-    // 会社コード：URLの ?c=… ＞ このアプリの設定 ＞ 声の業務記録に入れたもの
-    try {
-      var q = new URLSearchParams(location.search).get("c");
-      if (q) { state.cfg.code = q; history.replaceState(null, "", location.pathname); }
-    } catch (e) {}
-    try {
-      var pr = (JSON.parse(localStorage.getItem("gd-gyomukiroku")) || {}).profile || {};
-      if (!state.cfg.code && pr.code) state.cfg.code = pr.code;
-      if (!state.cfg.me && pr.name) state.cfg.me = pr.name;
-    } catch (e) {}
-  })();
-  function canShare() { return !!(SHEET_URL && state.cfg.code); }
+  if (!state.cfg.me) {
+    try { var pr = (JSON.parse(localStorage.getItem("gd-gyomukiroku")) || {}).profile || {}; if (pr.name) state.cfg.me = pr.name; } catch (e) {}
+  }
   function shareable(s) { return !/^地図で置いた場所/.test(s.address); }
+  function canShare() { return !!(MEMO_URL && window.crypto && crypto.subtle); }
+  function hashKey(address) {
+    var data = new TextEncoder().encode("gd-haisou-memo:" + O.addrKey(address));
+    return crypto.subtle.digest("SHA-256", data).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+    });
+  }
+  // 住所が変わった家・キーのまだない家のキーを作る
+  function ensureKeys() {
+    if (!canShare()) return Promise.resolve();
+    return Promise.all(state.stops.map(function (s) {
+      if (!shareable(s) || (s.k && s.kFor === s.address)) return null;
+      return hashKey(s.address).then(function (k) { s.k = k; s.kFor = s.address; });
+    }));
+  }
   function shareStatus(text, bad) {
     var el = $("shareStatus");
     el.textContent = text; el.style.color = bad ? "var(--warn)" : "var(--ok)";
@@ -198,64 +204,60 @@
     var t = $("toast"); t.textContent = text; t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
   }
-  // みんなのメモを配達先に当てはめる（同じ住所キーの家）
+  // みんなのメモを配達先に当てはめる（同じキーの家）
   function applyShared() {
     var map = {};
     state.shared.list.forEach(function (m) { map[m.key] = m; });
     state.stops.forEach(function (s) {
-      if (!shareable(s)) return;
-      var m = map[O.addrKey(s.address)];
+      var m = s.k && map[s.k];
       if (!m) return;
       s.memo = m.memo; s.memoBy = m.by;
       if (m.name) s.name = m.name;
     });
   }
+  function refresh() { save(); renderStops(); renderPlan(); drawMap(false); }
   function fetchShared(force) {
-    if (!SHEET_URL) { $("shareBox").hidden = true; return Promise.resolve(); }
-    if (!state.cfg.code) { shareStatus("会社コードを入れると共有されます", true); return Promise.resolve(); }
-    if (!force && Date.now() - state.shared.at < 5 * 60000) { shareStatus("共有中（" + state.shared.list.length + "件）"); return Promise.resolve(); }
-    return fetch(SHEET_URL + "?action=memos&code=" + encodeURIComponent(state.cfg.code))
+    if (!MEMO_URL) { shareStatus("管理者の設定が済むと、みんなに共有されます", true); return Promise.resolve(); }
+    if (!force && Date.now() - state.shared.at < 5 * 60000) {
+      shareStatus("共有中（" + state.shared.list.length + "件）");
+      return ensureKeys().then(function () { applyShared(); refresh(); });
+    }
+    return ensureKeys()
+      .then(function () { return fetch(MEMO_URL); })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (j && j.ok && j.memos) {
-          state.shared = { list: j.memos, at: Date.now() };
-          shareStatus("共有中（" + j.memos.length + "件）");
-          applyShared(); save(); renderStops(); renderPlan(); drawMap(false);
-          return flushQueue();
-        }
-        if (j && j.ok) shareStatus("管理者がスプレッドシートのプログラムを更新すると使えます", true);
-        else if (j && j.error === "bad_code") shareStatus("会社コードが違います", true);
-        else shareStatus("今は共有できません", true);
+        if (!j || !j.ok || !j.memos) { shareStatus("今は共有できません", true); return; }
+        state.shared = { list: j.memos, at: Date.now() };
+        shareStatus("共有中（" + j.memos.length + "件）");
+        applyShared(); refresh();
+        return flushQueue();
       })
       .catch(function () { shareStatus("電波が戻ったら共有します", true); });
   }
   function flushQueue() {
     if (!canShare() || !state.memoQueue.length) return Promise.resolve();
     var rec = state.memoQueue[0];
-    return fetch(SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ kind: "memo", code: state.cfg.code, memo: rec }) })
+    return fetch(MEMO_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ memo: rec }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.ok) { state.memoQueue.shift(); save(); toast("メモをみんなに共有しました"); return flushQueue(); }
-        if (j && j.error === "bad_kind") shareStatus("管理者がスプレッドシートのプログラムを更新すると使えます", true);
-        else if (j && j.error === "bad_code") shareStatus("会社コードが違います", true);
+        shareStatus("今は共有できません", true);
       })
       .catch(function () { toast("電波が戻ったら共有します"); });
   }
   function saveMemo(s, name, memo) {
     s.name = name; s.memo = memo; s.memoBy = memo ? state.cfg.me || "" : "";
-    if (shareable(s)) {
-      var rec = { key: O.addrKey(s.address), address: s.address, name: name, memo: memo, lat: s.lat, lng: s.lng, by: state.cfg.me || "", at: new Date().toISOString() };
+    if (!canShare() || !shareable(s)) { refresh(); toast("このスマホに保存しました"); return; }
+    ensureKeys().then(function () {
+      var rec = { key: s.k, address: s.address, name: name, memo: memo, lat: s.lat, lng: s.lng, by: state.cfg.me || "", at: new Date().toISOString() };
       state.shared.list = state.shared.list.filter(function (m) { return m.key !== rec.key; });
-      if (name || memo) state.shared.list.push(rec);
+      if (name || memo) state.shared.list.push({ key: rec.key, name: name, memo: memo, by: rec.by, at: rec.at });
       state.memoQueue = state.memoQueue.filter(function (m) { return m.key !== rec.key; }).concat([rec]);
-      applyShared();
-    }
-    save(); renderStops(); renderPlan(); drawMap(false);
-    if (canShare() && shareable(s)) flushQueue(); else toast("このスマホに保存しました");
+      applyShared(); refresh();
+      return flushQueue();
+    });
   }
-  $("code").value = state.cfg.code || "";
   $("me").value = state.cfg.me || "";
-  $("code").onchange = function () { state.cfg.code = this.value.trim(); save(); fetchShared(true); };
   $("me").onchange = function () { state.cfg.me = this.value.trim(); save(); };
 
   // ---------- 配達先の追加（国土地理院の住所検索） ----------
@@ -356,7 +358,7 @@
       '<label class="small">建物名・名前<input type="text" data-f="name" placeholder="例：コーポ・アライ 101" value="' + esc(s.name || "") + '"></label>' +
       '<label class="small">メモ（誤配しやすい・入口など）<textarea data-f="memo" rows="2" placeholder="例：手前の新井さん宅と間違えやすい">' + esc(s.memo || "") + "</textarea></label>" +
       '<button type="button" class="btn sm" data-save>メモを保存</button>' +
-      '<p class="small muted">' + (!shareable(s) ? "地図で置いた場所のメモは、このスマホだけに残ります" : canShare() ? "保存すると、会社のドライバーみんなに共有されます" + (s.memoBy ? "（今のメモ：" + esc(s.memoBy) + "さん）" : "") : "このスマホだけに残ります（会社コードを入れると共有）") + "</p>" +
+      '<p class="small muted">' + (!shareable(s) ? "地図で置いた場所のメモは、このスマホだけに残ります" : canShare() ? "保存すると、ドライバーみんなに共有されます" + (s.memoBy ? "（今のメモ：" + esc(s.memoBy) + "さん）" : "") : "今はこのスマホだけに残ります（管理者の設定が済むと共有されます）") + "</p>" +
       (s.status === "absent" ? '<p class="small" style="color:var(--warn)">不在。時間を選ぶと、もう一度回る順番に入れます。</p>' : "") +
       '<p class="small">時間指定：</p><div class="slots">' +
       O.PRESETS.map(function (p, i) {

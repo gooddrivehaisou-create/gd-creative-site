@@ -13,10 +13,6 @@
  *  5. ドライバーはアプリの「設定」で、同じ会社コードを入れる
  *
  * 料金はかかりません（Googleの無料枠で動きます）。
- *
- * 配達順ナビの「誤配メモ」もこのプログラムでみんなに共有します（シート「誤配メモ」）。
- * すでに使っている場合は、全部を貼りかえて会社コードを入れ直し、
- * 「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョン「新バージョン」→「デプロイ」（URLは変わりません）。
  */
 
 // ドライバーがアプリの「設定」に入れる会社コード（合言葉）。必ず変えてください。
@@ -29,10 +25,6 @@ const DAY_KEY_COL = 16; // 端末ID|日付 で1日1行にまとめる
 const ACC_SHEET = '事故記録';
 const ACC_HEAD = ['保存日時', '運転者', '車両番号', '営業所', '発生日時', '場所', '事故の概要', '原因', '再発防止策', '死傷者', '記録ID'];
 const ACC_KEY_COL = 11;
-
-const MEMO_SHEET = '誤配メモ';
-const MEMO_HEAD = ['住所キー', '住所', '建物名・名前', 'メモ', '緯度', '経度', '書いた人', '更新日時'];
-const MEMO_KEY_COL = 1; // 住所キー（全角半角・丁目/番地/号の書き方をそろえた住所）で1件1行
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -56,12 +48,6 @@ function doPost(e) {
       const a = d.accident || {};
       const row = [a.savedAt, p.name, p.car, p.office, a.when, a.where, a.what, a.why, a.fix, a.hurt, a.id];
       upsert_(sheet_(ss, ACC_SHEET, ACC_HEAD), ACC_KEY_COL, a.id, row);
-    } else if (d.kind === 'memo') {
-      const m = d.memo || {};
-      if (!m.key) return out_({ ok: false, error: 'bad_memo' });
-      const ms = sheet_(ss, MEMO_SHEET, MEMO_HEAD);
-      if (!m.memo && !m.name) remove_(ms, MEMO_KEY_COL, m.key);
-      else upsert_(ms, MEMO_KEY_COL, m.key, [m.key, m.address, m.name, m.memo, m.lat, m.lng, m.by, m.at]);
     } else {
       return out_({ ok: false, error: 'bad_kind' });
     }
@@ -75,24 +61,11 @@ function doPost(e) {
 
 // ブラウザでURLを開いた時の動作確認用
 // （初めて開いた時に、記録用のスプレッドシートを作る）
-function doGet(e) {
-  const q = (e && e.parameter) || {};
-  // 配達順ナビ：みんなの誤配メモを読む
-  if (q.action === 'memos') {
-    if (COMPANY_CODE === 'ここに会社コード') return out_({ ok: false, error: 'code_not_set' });
-    if (String(q.code || '') !== COMPANY_CODE) return out_({ ok: false, error: 'bad_code' });
-    const ms = sheet_(book_(), MEMO_SHEET, MEMO_HEAD);
-    const last = ms.getLastRow();
-    const rows = last > 1 ? ms.getRange(2, 1, last - 1, MEMO_HEAD.length).getValues() : [];
-    return out_({ ok: true, memos: rows.filter(function (r) { return r[0]; }).map(function (r) {
-      return { key: String(r[0]), address: String(r[1]), name: String(r[2]), memo: String(r[3]), lat: Number(r[4]) || null, lng: Number(r[5]) || null, by: String(r[6]), at: String(r[7]) };
-    }) });
-  }
+function doGet() {
   const ss = book_();
   sheet_(ss, DAY_SHEET, DAY_HEAD);
   sheet_(ss, ACC_SHEET, ACC_HEAD);
-  sheet_(ss, MEMO_SHEET, MEMO_HEAD);
-  return out_({ ok: true, app: 'gyomu-kiroku', memo: true, codeSet: COMPANY_CODE !== 'ここに会社コード', sheet: ss.getName() });
+  return out_({ ok: true, app: 'gyomu-kiroku', codeSet: COMPANY_CODE !== 'ここに会社コード', sheet: ss.getName() });
 }
 
 // 記録を入れるスプレッドシート。スプレッドシートから作ったプログラムならそれを使い、
@@ -133,13 +106,6 @@ function safe_(v) {
   if (typeof v === 'number') return v;
   const t = String(v).slice(0, 5000);
   return /^[=+\-@]/.test(t) ? "'" + t : t;
-}
-
-function remove_(s, keyCol, key) {
-  const last = s.getLastRow();
-  if (last < 2) return;
-  const keys = s.getRange(2, keyCol, last - 1, 1).getValues();
-  for (let i = keys.length - 1; i >= 0; i--) if (keys[i][0] === key) s.deleteRow(i + 2);
 }
 
 function upsert_(s, keyCol, key, row) {
