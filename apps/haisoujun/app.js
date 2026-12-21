@@ -327,6 +327,63 @@
     })();
   };
 
+  // ---------- スクショから住所を読み取る（スマホの中で文字を読む Tesseract.js。無料） ----------
+  var OCR_JS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  var OCR_OPT = {
+    workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+    corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
+    langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0_best_int",
+  };
+  var ocrWorker = null;
+  function loadScript(src) {
+    return new Promise(function (ok, ng) {
+      if (window.Tesseract) return ok();
+      var el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = ng;
+      document.head.appendChild(el);
+    });
+  }
+  function getOcr(st) {
+    if (ocrWorker) return Promise.resolve(ocrWorker);
+    st.textContent = "読み取りの準備をしています…（初回だけ1分ほどかかります）";
+    return loadScript(OCR_JS).then(function () {
+      var o = {}; for (var k in OCR_OPT) o[k] = OCR_OPT[k];
+      o.logger = function (m) { if (m.status === "loading language traineddata" && m.progress) st.textContent = "読み取りの準備をしています… " + Math.round(m.progress * 100) + "%"; };
+      return Tesseract.createWorker("jpn", 1, o);
+    }).then(function (w) { ocrWorker = w; return w; });
+  }
+  $("ocrBtn").onclick = function () { $("ocrFile").click(); };
+  $("ocrFile").onchange = function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = "";
+    if (!files.length) return;
+    var st = $("addStatus"), btn = $("ocrBtn");
+    st.className = "status"; btn.disabled = true;
+    var lines = [];
+    getOcr(st).then(function (w) {
+      return files.reduce(function (p, f, i) {
+        return p.then(function () {
+          st.textContent = "読み取っています… " + (i + 1) + " / " + files.length + "枚";
+          return w.recognize(f).then(function (r) { lines = lines.concat(O.ocrStops(r.data.text)); });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      btn.disabled = false;
+      var have = $("paste").value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      var add = lines.filter(function (l) { return have.indexOf(l) < 0; });
+      if (!add.length) {
+        st.textContent = "住所が見つかりませんでした。住所の文字が大きく写るように撮って、もう一度選んでください。";
+        st.className = "status err"; return;
+      }
+      $("paste").value = have.concat(add).join("\n");
+      st.textContent = add.length + "件読み取りました。読み間違いがないか上の欄で確かめてから「地図に置く」を押してください。";
+      $("paste").focus();
+    }).catch(function () {
+      btn.disabled = false;
+      st.textContent = "読み取れませんでした。電波の良い所でもう一度試すか、住所を貼り付けてください。";
+      st.className = "status err";
+    });
+  };
+
   // ---------- 配達先の一覧 ----------
   function slotSelect(s) {
     var html = '<select data-id="' + s.id + '" aria-label="時間指定">';
