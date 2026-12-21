@@ -60,8 +60,17 @@ select{width:auto;padding:6px 8px;font-size:14px}
 .stop .addr{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
 .stop .x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px}
 .pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;background:#6b6455;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
-.pin.tw{background:var(--info)} .pin.next{background:var(--b);color:var(--on-b);width:32px;height:32px;font-size:14px}
-.pin.done{background:#9e9a90;opacity:.6} .pin.late{background:var(--warn)}
+/* 時間指定ごとのピンの色（s0=指定なし s1=午前中 s2=12-14 s3=14-16 s4=16-18 s5=18-20 s6=19-21 sc=その他） */
+.s0{--c:#8a8476;--t:#fff} .s1{--c:#e0457b;--t:#fff} .s2{--c:#e8890c;--t:#1d1606} .s3{--c:#2f6fd6;--t:#fff}
+.s4{--c:#1f9e5a;--t:#fff} .s5{--c:#7a4fd0;--t:#fff} .s6{--c:#1d2433;--t:#fff} .sc{--c:#0e8f9c;--t:#fff}
+.pin[class*=" s"]{background:var(--c);color:var(--t)}
+.pin.nx{width:34px;height:34px;font-size:14px;border:3px solid #fff;box-shadow:0 0 0 3px var(--ink),0 2px 6px rgba(0,0,0,.5)}
+.pin.done{background:#b9b4a8!important;color:#fff!important;opacity:.55}
+.pin.late{background:var(--warn)!important;color:#fff!important}
+.tag[class*=" s"]{background:var(--c);color:var(--t)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;margin-top:-8px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block;border:1px solid rgba(0,0,0,.15)}
 .pin.me{background:#111;width:18px;height:18px}
 .pin.base,.pin.home{display:inline-grid;vertical-align:middle;font-family:var(--body);font-size:12px;background:#3a4254;border-radius:6px}
 .pin.home{background:#24804f}
@@ -107,6 +116,7 @@ details summary{cursor:pointer;font-weight:700}
   </header>
 
   <div id="map" role="region" aria-label="地図"></div>
+  <div class="legend" id="legend" aria-label="ピンの色"></div>
 
   <section class="card" id="startCard">
     <div class="step"><b>1</b><h2>出発地点</h2></div>

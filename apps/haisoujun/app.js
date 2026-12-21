@@ -28,6 +28,20 @@
     for (var k in extra) o[k] = extra[k];
     return o;
   }
+  // 時間指定ごとの色の名前（index.html の .s0〜.s6, .sc）
+  function slotCls(s) {
+    if (s.s == null) return "s0";
+    for (var i = 1; i < O.PRESETS.length; i++) if (O.PRESETS[i].s === s.s && O.PRESETS[i].e === s.e) return "s" + i;
+    return "sc";
+  }
+  function renderLegend() {
+    var used = {};
+    state.stops.forEach(function (s) { used[slotCls(s)] = O.windowLabel(s.s, s.e); });
+    var html = O.PRESETS.map(function (p, i) { return '<span class="s' + i + '"><i></i>' + p.label + "</span>"; }).join("");
+    if (used.sc) html += '<span class="sc"><i></i>その他の指定</span>';
+    html += '<span style="--c:var(--warn)"><i></i>遅れそう</span>';
+    $("legend").innerHTML = html;
+  }
   function navUrl(s) { return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + s.lat.toFixed(6) + "," + s.lng.toFixed(6); }
 
   // ---------- 地図 ----------
@@ -39,7 +53,7 @@
   var tapMode = null; // "start" | "add" | null
 
   function icon(cls, text) {
-    var big = /next/.test(cls) ? 32 : /me/.test(cls) ? 18 : 26;
+    var big = /nx/.test(cls) ? 34 : /me/.test(cls) ? 18 : 26;
     return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (text || "") + "</div>", iconSize: [big, big], iconAnchor: [big / 2, big / 2] });
   }
 
@@ -68,7 +82,7 @@
     }
     state.stops.forEach(function (s) {
       var r = state.plan && state.plan.rows[s.id];
-      var cls = s.status !== "todo" ? "done" : s.id === nextId ? "next" : r && r.late > 0 ? "late" : s.s != null ? "tw" : "";
+      var cls = slotCls(s) + (s.status !== "todo" ? " done" : (s.id === nextId ? " nx" : "") + (r && r.late > 0 ? " late" : ""));
       var m = L.marker([s.lat, s.lng], {
         icon: icon(cls, planNo[s.id] || ""), draggable: !state.plan, zIndexOffset: s.id === nextId ? 900 : 0,
       }).addTo(layer);
@@ -218,13 +232,14 @@
   function renderStops() {
     var ul = $("stopList");
     ul.innerHTML = state.stops.map(function (s, i) {
-      return '<li class="stop"><div class="pin ' + (s.s != null ? "tw" : "") + '">' + (i + 1) + '</div>' +
+      return '<li class="stop"><div class="pin ' + slotCls(s) + '">' + (i + 1) + '</div>' +
         '<div class="addr">' + esc(s.address) + (s.status !== "todo" ? ' <span class="tag">' + (s.status === "done" ? "完了" : "不在") + "</span>" : "") +
         '<div>' + slotSelect(s) + '</div></div>' +
         '<button class="x" type="button" data-del="' + s.id + '" aria-label="消す">×</button></li>';
     }).join("");
     $("listTools").hidden = !state.stops.length;
     $("listBox").hidden = !state.stops.length;
+    renderLegend();
     $("listSum").textContent = "入れた配達先（" + state.stops.length + "件・時間指定はここで直せます）";
   }
   $("stopList").addEventListener("change", function (e) {
@@ -310,14 +325,14 @@
   // ---------- 結果の表示 ----------
   function tags(s, r) {
     var h = "";
-    if (s.s != null) h += '<span class="tag tw">' + esc(O.windowLabel(s.s, s.e)) + "</span>";
+    h += '<span class="tag ' + slotCls(s) + '">' + esc(O.windowLabel(s.s, s.e)) + "</span>";
     if (s.status === "done") return h + '<span class="tag ok">完了</span>';
     if (s.status === "absent") return h + '<span class="tag absent">不在</span>';
     if (!r) return h;
     h += '<span class="num">' + O.hm(r.arrive) + "着</span>";
     if (r.late > 0) h += '<span class="tag late">締切' + O.hm(r.deadline) + "に" + Math.ceil(r.late) + "分遅れそう</span>";
     else if (r.tight) h += '<span class="tag wait">締切' + O.hm(r.deadline) + "ギリギリ</span>";
-    else if (r.am) h += '<span class="tag tw">午前指定の方向</span>';
+    else if (r.am) h += '<span class="tag s1">午前指定の方向</span>';
     else if (r.wait >= 30) h += '<span class="tag wait">' + O.hm(r.start) + "まで空き時間" + Math.round(r.wait) + "分（休憩・昼食）</span>";
     else if (r.wait >= 1) h += '<span class="tag wait">' + Math.round(r.wait) + "分早い→" + O.hm(r.start) + "まで待つ</span>";
     return h;
