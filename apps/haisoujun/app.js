@@ -8,6 +8,9 @@
   state.cfg = state.cfg || { base: null, home: null, returnAt: 1080, buffer: 10 };
   // plan: { ids:[配達先id], rows:{id:{arrive,start,wait,late}}, end, lateCount, at:{lat,lng} }
 
+  // 今日の日付（端末の時刻）。日をまたいだかを見る
+  function today() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function touchDay() { state.day = today(); }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -104,6 +107,7 @@
       setTap(null);
     } else if (tapMode === "add") {
       var n = state.stops.length + 1;
+      touchDay();
       state.stops.push({ id: state.seq++, address: "地図で置いた場所 " + n, lat: e.latlng.lat, lng: e.latlng.lng, s: null, e: null, status: "todo" });
       dropPlan(); save(); renderStops(); drawMap(false);
     }
@@ -205,10 +209,22 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
   }
   // みんなのメモを配達先に当てはめる（同じキーの家）
+  // このスマホで書いたメモ（住所キーごと）。日をまたいで配達先を片づけても残る
+  state.localMemos = state.localMemos || {};
+  state.stops.forEach(function (s) { if (shareable(s) && (s.memo || s.name) && !state.localMemos[O.addrKey(s.address)]) keepLocal(s); });
+  function keepLocal(s) {
+    var k = O.addrKey(s.address);
+    if (s.memo || s.name) state.localMemos[k] = { name: s.name || "", memo: s.memo || "", by: s.memoBy || "" };
+    else delete state.localMemos[k];
+  }
+  // メモを配達先に当てはめる：このスマホのメモ → みんなのメモ（同じキーの家）の順
   function applyShared() {
     var map = {};
     state.shared.list.forEach(function (m) { map[m.key] = m; });
     state.stops.forEach(function (s) {
+      if (!shareable(s)) return;
+      var l = state.localMemos[O.addrKey(s.address)];
+      if (l) { if (l.memo) { s.memo = l.memo; s.memoBy = l.by; } if (l.name && !s.name) s.name = l.name; }
       var m = s.k && map[s.k];
       if (!m) return;
       s.memo = m.memo; s.memoBy = m.by;
@@ -247,6 +263,7 @@
   }
   function saveMemo(s, name, memo) {
     s.name = name; s.memo = memo; s.memoBy = memo ? state.cfg.me || "" : "";
+    if (shareable(s)) keepLocal(s);
     if (!canShare() || !shareable(s)) { refresh(); toast("このスマホに保存しました"); return; }
     ensureKeys().then(function () {
       var rec = { key: s.k, address: s.address, name: name, memo: memo, lat: s.lat, lng: s.lng, by: state.cfg.me || "", at: new Date().toISOString() };
@@ -302,6 +319,7 @@
       if (!p.address) return next();
       geocode(p.address).then(function (pos) {
         if (!pos) { failed.push(line); return; }
+        touchDay();
         state.stops.push({ id: state.seq++, address: p.address, name: p.name, memo: "", lat: pos.lat, lng: pos.lng, s: p.s, e: p.e, status: "todo" });
         added++;
       }).catch(function () { failed.push(line); })
@@ -412,6 +430,7 @@
     var keepDone = state.plan ? state.plan.ids.filter(function (id) { var s = byId(id); return s && s.status !== "todo"; }) : [];
     var rows = state.plan ? state.plan.rows : {};
     res.rows.forEach(function (r) { rows[todo[r.index].id] = r; });
+    touchDay();
     state.plan = { ids: keepDone.concat(res.order.map(function (i) { return todo[i].id; })), rows: rows, end: res.end, endArrive: res.endArrive, endKind: kind, lateCount: res.lateCount, at: { lat: from.lat, lng: from.lng } };
     save(); renderPlan(); drawMap(true); renderStops();
   }
@@ -493,6 +512,7 @@
     $("lateAlert").textContent = p.lateCount + "件が時間指定に間に合わない見込みです。早めにお客様か営業所へ連絡しましょう（赤いピン）。";
 
     var nid = firstTodo(), nb = $("nextBox");
+    if (nid && !p.rows[nid]) nid = null;
     if (nid) {
       var s = byId(nid), r = p.rows[nid];
       nb.innerHTML = '<p class="eyebrow">次はここ（' + (p.ids.indexOf(nid) + 1) + "番）</p>" +
@@ -532,8 +552,45 @@
     mark(+b.dataset.id, b.dataset.mark);
   });
 
+  // ---------- 日をまたいだ時の片づけ ----------
+  function checkNewDay() {
+    if (!state.stops.length) { state.day = today(); return; }
+    if (!state.day) { state.day = today(); save(); return; } // 前の版から使っている人：今日の分とみなす
+    if (state.day === today()) { $("dayBox").hidden = true; return; }
+    var c = { done: 0, absent: 0, todo: 0 };
+    state.stops.forEach(function (s) { c[s.status] = (c[s.status] || 0) + 1; });
+    var p = state.day.split("-");
+    $("dayText").textContent = p[1] + "/" + p[2] + " の配達先が " + state.stops.length + "件 残っています（完了 " + c.done + "件・不在 " + c.absent + "件・まだ " + c.todo + "件）。";
+    $("dayKeep").hidden = !(c.absent + c.todo);
+    $("dayBox").hidden = false;
+  }
+  function startNewDay(keepUnfinished) {
+    state.stops = keepUnfinished
+      ? state.stops.filter(function (s) { return s.status !== "done"; }).map(function (s) { s.status = "todo"; return s; })
+      : [];
+    state.plan = null;
+    // 出発地点は拠点から（登録がなければ、今いる場所を押してもらう）
+    state.start = state.cfg.base ? { lat: state.cfg.base.lat, lng: state.cfg.base.lng, label: "拠点" } : null;
+    $("startTime").value = "";
+    state.day = today();
+    $("dayBox").hidden = true;
+    save(); renderStart(); renderStops(); renderPlan(); drawMap(true);
+    toast(keepUnfinished ? "終わっていない" + state.stops.length + "件を残しました" : "片づけました。今日もよろしくお願いします");
+  }
+  $("dayClear").onclick = function () { startNewDay(false); };
+  $("dayKeep").onclick = function () { startNewDay(true); };
+  $("dayLater").onclick = function () { state.day = today(); save(); $("dayBox").hidden = true; };
+  // 開いたままで日をまたいだ時も、画面に戻った時に聞く
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") checkNewDay(); });
+
+  function renderStart() {
+    var el = $("startStatus"); el.className = "status";
+    el.textContent = state.start ? "✓ " + (state.start.label || "前回の場所") + "から出発（変える時は上のボタン）" : "まだ決まっていません";
+  }
+
   // ---------- 起動 ----------
-  if (state.start) { $("startStatus").textContent = "✓ " + (state.start.label || "前回の場所") + "から出発（変える時は上のボタン）"; }
+  checkNewDay();
+  renderStart();
   applyShared(); renderPlaces(); renderStops(); renderPlan(); drawMap(true);
   fetchShared(false);
   window.addEventListener("online", function () { flushQueue(); });

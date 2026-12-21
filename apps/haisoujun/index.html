@@ -76,6 +76,7 @@ select{width:auto;padding:6px 8px;font-size:14px}
 .pin.home{background:#24804f}
 .place{display:flex;flex-direction:column;gap:6px}
 .rules ol{margin:8px 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+.dayc{border:2px solid var(--b);background:var(--b-soft)}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;z-index:20;max-width:90vw;text-align:center}
 .check{border-top:1px dashed var(--b);padding-top:8px;font-weight:700}
 .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
@@ -127,6 +128,17 @@ details summary{cursor:pointer;font-weight:700}
     <h1>配達順ナビ</h1>
     <p class="muted small">配達先と時間指定を入れると、今いる場所から回る順番を自動で決めます。</p>
   </header>
+
+  <section class="card dayc" id="dayBox" hidden>
+    <h2>🌅 新しい日です</h2>
+    <p id="dayText"></p>
+    <div class="btns" style="flex-direction:column">
+      <button class="btn" id="dayClear" type="button">全部片づけて、今日を始める</button>
+      <button class="btn ghost" id="dayKeep" type="button">終わっていない分だけ残す（持ち戻り・再配達）</button>
+      <button class="btn ghost sm" id="dayLater" type="button">このまま使う</button>
+    </div>
+    <p class="small muted">どれを選んでも、家のメモ（建物名・誤配しやすい等）は消えません。</p>
+  </section>
 
   <div id="map" role="region" aria-label="地図"></div>
   <div class="legend" id="legend" aria-label="ピンの色"></div>
