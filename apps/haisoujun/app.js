@@ -84,10 +84,11 @@
     state.stops.forEach(function (s) {
       var r = state.plan && state.plan.rows[s.id];
       var cls = slotCls(s) + (s.status !== "todo" ? " done" : (s.id === nextId ? " nx" : "") + (r && r.late > 0 ? " late" : ""));
+      if (s.memo) cls += " has-memo";
       var m = L.marker([s.lat, s.lng], {
-        icon: icon(cls, planNo[s.id] || ""), draggable: !state.plan, zIndexOffset: s.id === nextId ? 900 : 0,
+        icon: icon(cls, planNo[s.id] || ""), title: (s.name || s.address) + (s.memo ? "（" + s.memo + "）" : ""), draggable: !state.plan, zIndexOffset: s.id === nextId ? 900 : 0,
       }).addTo(layer);
-      m.bindPopup(function () { return slotPopup(s); }, { minWidth: 220, maxWidth: 260 });
+      m.bindPopup(function () { return slotPopup(s); }, { minWidth: 220, maxWidth: 260, maxHeight: Math.max(220, map.getSize().y - 70) });
       m.on("dragend", function () { var p = m.getLatLng(); s.lat = p.lat; s.lng = p.lng; save(); });
       pts.push([s.lat, s.lng]);
     });
@@ -211,7 +212,7 @@
       if (!p.address) return next();
       geocode(p.address).then(function (pos) {
         if (!pos) { failed.push(line); return; }
-        state.stops.push({ id: state.seq++, address: p.address, lat: pos.lat, lng: pos.lng, s: p.s, e: p.e, status: "todo" });
+        state.stops.push({ id: state.seq++, address: p.address, name: p.name, memo: "", lat: pos.lat, lng: pos.lng, s: p.s, e: p.e, status: "todo" });
         added++;
       }).catch(function () { failed.push(line); })
         .then(function () { return wait(150); }).then(next);
@@ -233,7 +234,7 @@
     var ul = $("stopList");
     ul.innerHTML = state.stops.map(function (s, i) {
       return '<li class="stop"><div class="pin ' + slotCls(s) + '">' + (i + 1) + '</div>' +
-        '<div class="addr">' + esc(s.address) + (s.status !== "todo" ? ' <span class="tag">' + (s.status === "done" ? "完了" : "不在") + "</span>" : "") +
+        '<div class="addr">' + label(s) + (s.status !== "todo" ? ' <span class="tag">' + (s.status === "done" ? "完了" : "不在") + "</span>" : "") +
         '<div>' + slotSelect(s) + '</div></div>' +
         '<button class="x" type="button" data-del="' + s.id + '" aria-label="消す">×</button></li>';
     }).join("");
@@ -264,6 +265,9 @@
     el.className = "pop";
     var cur = slotCls(s);
     el.innerHTML = "<b>" + esc(s.address) + "</b>" +
+      '<label class="small">建物名・名前<input type="text" data-f="name" placeholder="例：コーポ・アライ 101" value="' + esc(s.name || "") + '"></label>' +
+      '<label class="small">メモ（誤配しやすい・入口など）<textarea data-f="memo" rows="2" placeholder="例：手前の新井さん宅と間違えやすい">' + esc(s.memo || "") + "</textarea></label>" +
+      '<button type="button" class="btn sm" data-save>メモを保存</button>' +
       (s.status === "absent" ? '<p class="small" style="color:var(--warn)">不在。時間を選ぶと、もう一度回る順番に入れます。</p>' : "") +
       '<p class="small">時間指定：</p><div class="slots">' +
       O.PRESETS.map(function (p, i) {
@@ -271,11 +275,22 @@
       }).join("") + "</div>" +
       (state.plan ? "" : '<p class="small muted">位置がずれていたら、ピンを長押しで動かせます</p>');
     el.addEventListener("click", function (e) {
+      if (e.target.closest("[data-save]")) {
+        s.name = el.querySelector('[data-f="name"]').value.trim();
+        s.memo = el.querySelector('[data-f="memo"]').value.trim();
+        map.closePopup(); save(); renderStops(); renderPlan(); drawMap(false);
+        return;
+      }
       var b = e.target.closest("[data-slot]"); if (!b) return;
       map.closePopup();
       setSlot(s.id, +b.dataset.slot);
     });
     return el;
+  }
+  // 住所＋建物名＋メモの表示（一覧・順番で共通）
+  function label(s) {
+    return esc(s.address) + (s.name ? '<span class="bname">' + esc(s.name) + "</span>" : "") +
+      (s.memo ? '<span class="memo">⚠ ' + esc(s.memo) + "</span>" : "");
   }
   // 時間指定を変える。順番がもう決まっていれば、今いる所から組み直す
   function setSlot(id, i) {
@@ -391,9 +406,11 @@
     if (nid) {
       var s = byId(nid), r = p.rows[nid];
       nb.innerHTML = '<p class="eyebrow">次はここ（' + (p.ids.indexOf(nid) + 1) + "番）</p>" +
-        '<p class="addr">' + esc(s.address) + "</p><div class=\"meta\">" + tags(s, r) + "</div>" +
+        (s.name ? '<p class="addr">' + esc(s.name) + '</p><p class="small">' + esc(s.address) + "</p>" : '<p class="addr">' + esc(s.address) + "</p>") +
+        (s.memo ? '<p class="memo big">⚠ ' + esc(s.memo) + "</p>" : "") +
+        "<div class=\"meta\">" + tags(s, r) + "</div>" +
         '<p class="small">' + esc(reason(s, r)) + "</p>" +
-        '<p class="small check">着いたら：配達先の目の前に停める → 表札・部屋番号を指差して「' + esc(s.address) + '、ヨシ」→ 渡す</p>' +
+        '<p class="small check">着いたら：配達先の目の前に停める → 表札・部屋番号を指差して「' + esc(s.name || s.address) + '、ヨシ」→ 渡す</p>' +
         '<div class="btns"><a class="btn" target="_blank" rel="noopener" href="' + navUrl(s) + '">🧭 ナビ</a>' +
         '<button class="btn ghost" type="button" data-mark="done" data-id="' + nid + '">✓ 完了</button>' +
         '<button class="btn ghost" type="button" data-mark="absent" data-id="' + nid + '">不在</button></div>';
@@ -417,7 +434,7 @@
           '<button class="btn ghost sm" type="button" data-mark="absent" data-id="' + id + '">不在</button>'
         : '<button class="btn ghost sm" type="button" data-mark="todo" data-id="' + id + '">' + (s.status === "absent" ? "もう一度回る" : "完了を取り消す") + "</button>";
       return '<li class="row' + (s.status !== "todo" ? " done" : "") + '"><div class="no">' + (i + 1) + "</div><div>" +
-        '<div class="addr">' + esc(s.address) + '</div><div class="meta">' + tags(s, r) + '</div><div class="btns" style="margin-top:6px">' + act + "</div></div></li>";
+        '<div class="addr">' + label(s) + '</div><div class="meta">' + tags(s, r) + '</div><div class="btns" style="margin-top:6px">' + act + "</div></div></li>";
     }).join("");
   }
   document.addEventListener("click", function (e) {

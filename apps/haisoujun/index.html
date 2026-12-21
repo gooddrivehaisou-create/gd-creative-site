@@ -110,6 +110,13 @@ details summary{cursor:pointer;font-weight:700}
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .slot{font:inherit;font-weight:700;font-size:13px;padding:7px 2px;border-radius:10px;cursor:pointer;border:2px solid var(--c);background:#fff;color:#1d1a14}
 .slot.on{background:var(--c);color:var(--t)}
+.pop label{display:flex;flex-direction:column;gap:2px;font-weight:700}
+.pop input,.pop textarea{font-size:16px;padding:6px 8px;min-height:0;background:#fff;color:#1d1a14}
+.bname{display:block;font-weight:700}
+.memo{display:block;font-size:13px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:2px 8px;margin-top:2px}
+.memo.big{font-size:15px;padding:6px 10px}
+.pin.has-memo{position:relative}
+.pin.has-memo::after{content:"!";position:absolute;top:-6px;right:-6px;width:14px;height:14px;border-radius:50%;background:#ffd23f;color:#1d1606;font-size:10px;line-height:14px;text-align:center;border:1px solid #fff}
 </style>
 </head>
 <body>
@@ -134,7 +141,7 @@ details summary{cursor:pointer;font-weight:700}
 
   <section class="card">
     <div class="step"><b>2</b><h2>配達先</h2></div>
-    <p class="small muted">住所を1行に1件ずつ貼り付けてください。時間指定は住所のあとに<strong>スペースを空けて</strong>書きます。<br>例：<span class="num">足立区千住1-2-3 14-16</span>　／　<span class="num">足立区梅田5-6-7 午前中</span></p>
+    <p class="small muted">住所を1行に1件ずつ貼り付けてください。時間指定は住所のあとに<strong>スペースを空けて</strong>書きます。<br>例：<span class="num">足立区千住1-2-3 14-16</span>　／　<span class="num">足立区梅田5-6-7 午前中</span><br>番地のあとに建物名を書くと、建物名として残ります。例：<span class="num">葛飾区東金町2-5-2 コーポ・アライ101 14-16</span><br>メモはあとからピンを押して入れられます。</p>
     <textarea id="paste" placeholder="足立区千住1-2-3&#10;足立区西新井3-4-5 14-16&#10;足立区梅田5-6-7 午前中"></textarea>
     <div class="btns">
       <button class="btn" id="addBtn" type="button">地図に置く</button>

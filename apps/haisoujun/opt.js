@@ -29,6 +29,7 @@
   // 1行から「住所」と「時間指定」を分ける。時間指定は行の最後に空白を空けて書かれたものだけ読む
   // （住所の「1-2-3」を時間と間違えないため）
   var SLOT_RE = /[\s　]+(午前中?|AM|夜間?|(\d{1,2})(?:[:：](\d{2}))?\s*時?\s*[-~〜～ー－−]\s*(\d{1,2})(?:[:：](\d{2}))?\s*時?)\s*$/i;
+  var ADDR_RE = /^(.*?[0-9]+(?:\s*(?:[-‐－ー−の]|丁目|番地?|号)\s*[0-9]+)*(?:\s*(?:番地|番|号))?)(?:[\s\u3000]+|(?=[^0-9\s\-‐－ー−]))(.+)$/;
   function z2h(t) { return t.replace(/[０-９：]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); }); }
   function parseLine(line) {
     var text = z2h(String(line || "")).trim();
@@ -44,7 +45,11 @@
       }
     }
     var address = (m ? text.slice(0, m.index) : text).replace(/^[\d]+[.)．、]\s*/, "").trim();
-    return { address: address, s: s, e: e };
+    // 番地のあとに続く文字は建物名（例「東金町2丁目5-2 コーポ・アライ101」）。住所検索には番地までを使う
+    var name = "";
+    var am = address.match(ADDR_RE);
+    if (am && am[2].trim()) { name = am[2].trim(); address = am[1].trim(); }
+    return { address: address, name: name, s: s, e: e };
   }
 
   function haversineKm(a, b) {
