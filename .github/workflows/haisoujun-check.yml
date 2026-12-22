@@ -1,0 +1,43 @@
+# 配達順ナビの自動チェック
+# ・アプリを直してmainに上げるたびに：計算・読み取り・画面操作のテスト
+# ・毎朝6時（日本時間）：住所検索・地図・部品の配信が外側で変わっていないか
+# 失敗するとGitHubからメールが届きます
+name: 配達順ナビ チェック
+on:
+  push:
+    branches: [main]
+    paths: ["apps/haisoujun/**", "apps/config.js", ".github/workflows/haisoujun-check.yml"]
+  pull_request:
+    paths: ["apps/haisoujun/**", "apps/config.js"]
+  schedule:
+    - cron: "7 21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 計算と読み取りのテスト
+        run: node --test apps/haisoujun/tests/unit.test.js
+      - name: Playwright を入れる
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: 画面操作のテスト
+        run: node --test apps/haisoujun/tests/e2e.test.js
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 住所検索・地図・部品の配信
+        run: node --test apps/haisoujun/tests/live.test.js
